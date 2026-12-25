@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b82bea68e58346410c48079e6d95988fdd4ff039f6553f6af8ff3e5da067eb3d'>;
+  StorageHashBase<'14f404cee0499bd66310116c78813c7fee0fbe5cbddee36d41d776a88b28d98d'>;
 export type ExecutionHash =
   ExecutionHashBase<'704f8927aa20deb5dbbec946af58f302f6f2b5536ee6a2a443b51cea4d720a5f'>;
 export type ProfileHash =
@@ -293,6 +293,12 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly LinkCandidate: {
+        readonly source: {
+          readonly output: 'URL_ID' | 'SEARCH' | 'BOTH';
+          readonly input: 'URL_ID' | 'SEARCH' | 'BOTH';
+        };
+      };
       readonly SourceLink: {
         readonly provider: {
           readonly output: 'GOOGLE_MAP' | 'X' | 'INSTAGRAM';
@@ -324,6 +330,12 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly LinkCandidate: {
+      readonly source: {
+        readonly output: 'URL_ID' | 'SEARCH' | 'BOTH';
+        readonly input: 'URL_ID' | 'SEARCH' | 'BOTH';
+      };
+    };
     readonly SourceLink: {
       readonly provider: {
         readonly output: 'GOOGLE_MAP' | 'X' | 'INSTAGRAM';
@@ -357,6 +369,7 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['LinkCandidate']['createdAt'];
     googlePlaceId: FieldOutputTypes['public']['LinkCandidate']['googlePlaceId'];
     id: FieldOutputTypes['public']['LinkCandidate']['id'];
+    source: FieldOutputTypes['public']['LinkCandidate']['source'];
     sourceLinkId: FieldOutputTypes['public']['LinkCandidate']['sourceLinkId'];
     sourceLink: public_SourceLink;
     readonly [RelationKeys]?: 'sourceLink';
@@ -387,6 +400,7 @@ export namespace Models {
     normalizedUrl: FieldOutputTypes['public']['SourceLink']['normalizedUrl'];
     originalUrl: FieldOutputTypes['public']['SourceLink']['originalUrl'];
     provider: FieldOutputTypes['public']['SourceLink']['provider'];
+    resolveStartedAt: FieldOutputTypes['public']['SourceLink']['resolveStartedAt'];
     status: FieldOutputTypes['public']['SourceLink']['status'];
     updatedAt: FieldOutputTypes['public']['SourceLink']['updatedAt'];
     candidates: public_LinkCandidate[];
@@ -447,6 +461,12 @@ type ContractBase = Omit<
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly source: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -642,6 +662,13 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly resolveStartedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -667,6 +694,10 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly CandidateSource: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['URL_ID', 'SEARCH', 'BOTH'];
+            };
             readonly LinkProvider: {
               readonly kind: 'valueSet';
               readonly values: readonly ['GOOGLE_MAP', 'X', 'INSTAGRAM'];
@@ -729,6 +760,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly source: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly sourceLinkId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -756,6 +791,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly googlePlaceId: { readonly column: 'googlePlaceId' };
                 readonly id: { readonly column: 'id' };
+                readonly source: { readonly column: 'source' };
                 readonly sourceLinkId: { readonly column: 'sourceLinkId' };
               };
             };
@@ -915,6 +951,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly resolveStartedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -962,6 +1006,7 @@ type ContractBase = Omit<
                 readonly normalizedUrl: { readonly column: 'normalizedUrl' };
                 readonly originalUrl: { readonly column: 'originalUrl' };
                 readonly provider: { readonly column: 'provider' };
+                readonly resolveStartedAt: { readonly column: 'resolveStartedAt' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
@@ -969,6 +1014,14 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly CandidateSource: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'URL_ID'; readonly value: 'URL_ID' },
+              { readonly name: 'SEARCH'; readonly value: 'SEARCH' },
+              { readonly name: 'BOTH'; readonly value: 'BOTH' },
+            ];
+          };
           readonly LinkProvider: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -988,6 +1041,11 @@ type ContractBase = Omit<
           };
         };
         readonly enumMemberTypes?: {
+          readonly CandidateSource: readonly [
+            { readonly name: 'URL_ID'; readonly value: 'URL_ID' },
+            { readonly name: 'SEARCH'; readonly value: 'SEARCH' },
+            { readonly name: 'BOTH'; readonly value: 'BOTH' },
+          ];
           readonly LinkProvider: readonly [
             { readonly name: 'GOOGLE_MAP'; readonly value: 'GOOGLE_MAP' },
             { readonly name: 'X'; readonly value: 'X' },

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
-import type { LinkResponse } from './link-response.js';
+import type { LinkDetailResponse, LinkResponse } from './link-response.js';
 import { LinksService } from './links.service.js';
 import { parseConfirmRequest, parseRegisterRequest } from './requests.js';
 
@@ -20,7 +20,7 @@ export class LinksController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string): Promise<LinkResponse> {
+  get(@Param('id') id: string): Promise<LinkDetailResponse> {
     return this.links.get(id);
   }
 

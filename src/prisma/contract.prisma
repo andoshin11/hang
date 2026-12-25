@@ -17,6 +17,15 @@ enum LinkStatus {
   FAILED
 }
 
+enum CandidateSource {
+  /// URL から得た place ID
+  URL_ID
+  /// 店名での検索結果
+  SEARCH
+  /// 両方で見つかった
+  BOTH
+}
+
 /// 確定した店舗
 model Restaurant {
   id                 Uuid               @id @onCreate(uuid(7))
@@ -36,27 +45,31 @@ model Restaurant {
 
 /// 送られたリンク
 model SourceLink {
-  id            Uuid               @id @onCreate(uuid(7))
-  originalUrl   String
-  normalizedUrl String             @unique
-  provider      LinkProvider
-  status        LinkStatus         @default(PENDING)
-  failureReason String?
-  createdAt     DateTime           @default(now())
-  updatedAt     temporal.UpdatedAt
-  candidates    LinkCandidate[]
-  restaurants   RestaurantLink[]
+  id               Uuid               @id @onCreate(uuid(7))
+  originalUrl      String
+  normalizedUrl    String             @unique
+  provider         LinkProvider
+  status           LinkStatus         @default(PENDING)
+  failureReason    String?
+  /// 解析を始めた日時。やり直しの判断と、古い解析の結果を書き込まないために使う
+  resolveStartedAt DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        temporal.UpdatedAt
+  candidates       LinkCandidate[]
+  restaurants      RestaurantLink[]
 }
 
 /// 確認待ちの候補
 model LinkCandidate {
-  id            Uuid       @id @onCreate(uuid(7))
+  id            Uuid            @id @onCreate(uuid(7))
   sourceLinkId  Uuid
   googlePlaceId String
   /// 0 から 1 の確信度
   confidence    Float?
-  createdAt     DateTime   @default(now())
-  sourceLink    SourceLink @relation(fields: [sourceLinkId], references: [id], onDelete: Cascade)
+  /// 候補の出どころ
+  source        CandidateSource
+  createdAt     DateTime        @default(now())
+  sourceLink    SourceLink      @relation(fields: [sourceLinkId], references: [id], onDelete: Cascade)
 
   @@unique([sourceLinkId, googlePlaceId])
 }

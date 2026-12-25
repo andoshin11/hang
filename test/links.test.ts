@@ -2,14 +2,16 @@ import 'reflect-metadata';
 
 import type { Server } from 'node:http';
 
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Client } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
+import { GOOGLE_MAP_OPTIONS } from '../src/google-map/options.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { FakeGoogle, found, hang, json, redirectTo, status } from './fake-google.js';
 
 const UNKNOWN_ID = '019b5400-0000-7000-8000-000000000001';
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -18,11 +20,21 @@ let app: INestApplication<Server>;
 let prisma: PrismaService;
 /** アプリを通さずに DB の中身を確かめるための接続 */
 let sql: Client;
+/** 外部へは通信せず、すべて代役が応答する */
+const google = new FakeGoogle();
+/** アプリが出したログ */
+let logs: string[] = [];
+
+const log = (...args: unknown[]) => void logs.push(args.map(String).join(' '));
+const logger: LoggerService = { log, error: log, warn: log, debug: log, verbose: log, fatal: log };
 
 beforeAll(async () => {
   process.env['DATABASE_URL'] = inject('databaseUrl');
-  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  app = module.createNestApplication<INestApplication<Server>>({ logger: false });
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(GOOGLE_MAP_OPTIONS)
+    .useValue(google.options)
+    .compile();
+  app = module.createNestApplication<INestApplication<Server>>({ logger });
   // 同時に送るテストがあるため、リクエストごとに listen させず、先に起動しておく
   await app.listen(0, '127.0.0.1');
   prisma = app.get(PrismaService);
@@ -37,6 +49,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await sql.query('TRUNCATE "SourceLink", "Restaurant", "LinkCandidate", "RestaurantLink"');
+  google.reset();
+  logs = [];
 });
 
 const register = (url: unknown) => request(app.getHttpServer()).post('/links').send({ url });
@@ -54,7 +68,7 @@ async function registerPost(): Promise<string> {
 }
 
 async function addCandidate(sourceLinkId: string, googlePlaceId: string, confidence: number | null = null) {
-  return prisma.db.orm.public.LinkCandidate.create({ sourceLinkId, googlePlaceId, confidence });
+  return prisma.db.orm.public.LinkCandidate.create({ sourceLinkId, googlePlaceId, confidence, source: 'SEARCH' });
 }
 
 async function setStatus(id: string, status: 'PENDING' | 'FAILED', failureReason: string | null = null) {
@@ -147,11 +161,11 @@ describe('POST /links', () => {
 
 describe('GET /links/:id', () => {
   it('候補も含めて、登録と同じ形で返す', async () => {
-    const { body: link } = await register('https://maps.app.goo.gl/AbCd123').expect(201);
+    const { body: link } = await register('https://x.com/example/status/1').expect(201);
     const { id } = await addCandidate(link.id, 'place-1', 0.5);
 
     const { body } = await getLink(link.id).expect(200);
-    expect(body).toEqual({ ...link, candidates: [{ id, googlePlaceId: 'place-1', confidence: 0.5 }] });
+    expect(body).toEqual({ ...link, candidates: [{ id, googlePlaceId: 'place-1', confidence: 0.5, place: null }] });
   });
 
   it('解析に失敗した理由を返す', async () => {
@@ -191,7 +205,7 @@ describe('POST /links/:id/confirm', () => {
         },
       ],
     });
-    expect((await getLink(id)).body).toEqual(body);
+    expect((await getLink(id)).body).toEqual({ ...body, restaurants: [{ ...body.restaurants[0], place: null }] });
     expect(await count('Restaurant')).toBe(1);
   });
 
@@ -388,4 +402,252 @@ describe('POST /links/:id/confirm', () => {
     const restaurants = Array.from({ length: 20 }, () => manual('🍜'.repeat(100), 'あ'.repeat(200)));
     expect((await confirm(id, restaurants).expect(200)).body.restaurants).toHaveLength(20);
   });
+});
+
+describe('Google Map の解析', () => {
+  const SHORT = 'https://maps.app.goo.gl/AbCd123';
+  const PLACE_ID = 'ChIJe69kYnCLGGARXcshS7yvNlg';
+  const EXPANDED =
+    'https://www.google.com/maps/place/Himitsu+Shokudo/@35.6,139.7,17z/data=!4m6!3m5!1s0x60188b706264af7b:0x5836afbc4b21cb5d!8m2!3d35.6592!4d139.7243';
+  const DISPLAY = {
+    displayName: { text: 'グーグル食堂' },
+    formattedAddress: '東京都架空区 1-2-3',
+    googleMapsUri: 'https://maps.google.com/?cid=6356',
+  };
+  const PLACE = {
+    name: DISPLAY.displayName.text,
+    address: DISPLAY.formattedAddress,
+    googleMapsUri: DISPLAY.googleMapsUri,
+  };
+
+  /** 短縮 URL から 1 件に特定できる状態にする */
+  function preparePlace() {
+    google.shortLinks[SHORT] = redirectTo(EXPANDED);
+    google.search = found(PLACE_ID);
+    google.addPlace(PLACE_ID);
+    google.displays[PLACE_ID] = json(DISPLAY);
+  }
+
+  /** 検索を止めておき、解析中の状態を作る。`release` で、用意した候補を返して再開させる */
+  function holdSearch(...ids: string[]) {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    google.search = async (signal) => {
+      await released;
+      return found(...ids)(signal);
+    };
+    return release;
+  }
+
+  const NAME_ONLY = 'https://www.google.com/maps/place/Foo';
+  async function startHeldRegistration() {
+    // 止めている間に、通信の時間切れにならないようにする
+    google.options.requestTimeoutMs = 20_000;
+    google.options.totalTimeoutMs = 20_000;
+    const response = register(NAME_ONLY).then((r) => r);
+    await expect.poll(() => google.searches.length).toBe(1);
+    const { rows } = await sql.query<{ id: string }>('SELECT id FROM "SourceLink"');
+    return { response, id: rows[0]!.id };
+  }
+
+  const agePending = (id: string, seconds: number) =>
+    sql.query(
+      `UPDATE "SourceLink" SET "resolveStartedAt" = "resolveStartedAt" - make_interval(secs => $2) WHERE id = $1`,
+      [id, seconds],
+    );
+
+  const { requestTimeoutMs, totalTimeoutMs } = google.options;
+  beforeEach(() => {
+    Object.assign(google.options, { requestTimeoutMs, totalTimeoutMs });
+  });
+
+  it('短縮 URL から候補を 1 件に絞り、確認して保存できる', async () => {
+    preparePlace();
+    const { body } = await register(SHORT).expect(201);
+    expect(body).toMatchObject({ originalUrl: SHORT, normalizedUrl: SHORT, status: 'NEEDS_CONFIRMATION' });
+    // place は GET だけが返す
+    expect(body.candidates).toEqual([{ id: expect.any(String), googlePlaceId: PLACE_ID, confidence: 0.95 }]);
+    expect((await sql.query('SELECT source FROM "LinkCandidate"')).rows).toEqual([{ source: 'BOTH' }]);
+
+    const { body: detail } = await getLink(body.id).expect(200);
+    expect(detail.candidates).toEqual([{ ...body.candidates[0], place: PLACE }]);
+
+    const { body: confirmed } = await confirm(body.id, [candidate(body.candidates[0].id)]).expect(200);
+    expect(confirmed.restaurants).toEqual([
+      { id: expect.any(String), googlePlaceId: PLACE_ID, name: null, address: null, confirmedAt: expect.any(String) },
+    ]);
+    expect(confirmed.candidates[0]).not.toHaveProperty('place');
+
+    // 候補と店舗が同じ place ID なら、取得は 1 回にまとめる
+    google.requests = [];
+    const { body: saved } = await getLink(body.id).expect(200);
+    expect(saved.candidates[0].place).toEqual(PLACE);
+    expect(saved.restaurants[0].place).toEqual(PLACE);
+    expect(google.requests).toHaveLength(1);
+  });
+
+  it('候補は confidence の高い順に返す', async () => {
+    google.search = found('z', 'y', 'x');
+    const { body } = await register(NAME_ONLY).expect(201);
+    expect(body.candidates).toMatchObject([
+      { googlePlaceId: 'z', confidence: 0.5 },
+      { googlePlaceId: 'y', confidence: 0.3 },
+      { googlePlaceId: 'x', confidence: 0.2 },
+    ]);
+  });
+
+  it('表示用の取得に失敗した候補だけ place を null にして、200 を返す', async () => {
+    google.search = found('a', 'b', 'c');
+    google.displays = { a: status(429), b: json(DISPLAY), c: hang };
+    const { body: link } = await register(NAME_ONLY).expect(201);
+    const { body } = await getLink(link.id).expect(200);
+    expect(body.candidates).toMatchObject([{ place: null }, { place: PLACE }, { place: null }]);
+  });
+
+  it('同じ店舗を指す別々のリンクを確認しても、店舗は 1 件になる', async () => {
+    preparePlace();
+    for (const url of [SHORT, EXPANDED, `https://www.google.com/maps/search/?api=1&query=A&query_place_id=${PLACE_ID}`]) {
+      const { body } = await register(url).expect(201);
+      await confirm(body.id, [candidate(body.candidates[0].id)]).expect(200);
+    }
+    expect(await count('SourceLink')).toBe(3);
+    expect(await count('Restaurant')).toBe(1);
+    expect(await count('RestaurantLink')).toBe(3);
+  });
+
+  it('cid だけの URL は候補 0 件で登録し、手入力で確認できる', async () => {
+    const { body } = await register('https://maps.google.com/maps?cid=123').expect(201);
+    expect(body).toMatchObject({
+      normalizedUrl: 'https://www.google.com/maps?cid=123',
+      status: 'NEEDS_CONFIRMATION',
+      candidates: [],
+    });
+    expect(google.requests).toEqual([]);
+    await confirm(body.id, [manual('A')]).expect(200);
+  });
+
+  it('Google Map 以外のリンクでは通信しない', async () => {
+    await registerPost();
+    expect(google.requests).toEqual([]);
+  });
+
+  it('解析に失敗しても 201 で理由を返し、手入力で確認できる', async () => {
+    const { body } = await register(SHORT).expect(201);
+    expect(body).toMatchObject({ status: 'FAILED', failureReason: 'SHORT_LINK_NOT_FOUND', candidates: [] });
+    expect((await confirm(body.id, [manual('A')]).expect(200)).body.status).toBe('CONFIRMED');
+  });
+
+  it('失敗したリンクが再び送られたら解析をやり直し、候補を入れ替える', async () => {
+    const { body: first } = await register(SHORT).expect(201);
+    await addCandidate(first.id, 'old');
+    preparePlace();
+
+    const { body } = await register(SHORT).expect(200);
+    expect(body).toMatchObject({ id: first.id, status: 'NEEDS_CONFIRMATION', failureReason: null });
+    expect(body.candidates).toMatchObject([{ googlePlaceId: PLACE_ID }]);
+
+    // 解析が終わったリンクはやり直さない
+    google.requests = [];
+    expect((await register(SHORT).expect(200)).body).toEqual(body);
+    await confirm(body.id, [manual('A')]).expect(200);
+    expect((await register(SHORT).expect(200)).body.status).toBe('CONFIRMED');
+    expect(google.requests).toEqual([]);
+  });
+
+  it('失敗したリンクが同時に送られても、やり直しは 1 回だけになる', async () => {
+    await register(SHORT).expect(201);
+    preparePlace();
+    google.requests = [];
+    const responses = await Promise.all(Array.from({ length: 5 }, () => register(SHORT)));
+    expect(responses.map((r) => r.status)).toEqual(Array(5).fill(200));
+    expect(google.searches).toHaveLength(1);
+    expect(await count('LinkCandidate')).toBe(1);
+  });
+
+  it('解析中は、確認を受け付けず、再送されても重ねて解析しない', async () => {
+    const release = holdSearch('a');
+    const { response, id } = await startHeldRegistration();
+    expect((await confirm(id, [manual('A')]).expect(409)).body.code).toBe('LINK_NOT_READY');
+    await agePending(id, 50);
+    expect((await register(NAME_ONLY).expect(200)).body).toMatchObject({ id, status: 'PENDING' });
+    expect(google.searches).toHaveLength(1);
+
+    // 開始日時を元に戻し、最初の解析が結果を書き込めるようにする
+    await agePending(id, -50);
+    release();
+    expect((await response).body).toMatchObject({ status: 'NEEDS_CONFIRMATION', candidates: [{ googlePlaceId: 'a' }] });
+  });
+
+  it.each([false, true])(
+    '60 秒を過ぎた解析はやり直し、古い解析の結果で上書きしない（新しい結果を確認済み: %s）',
+    async (confirmed) => {
+      const release = holdSearch('old-1', 'old-2');
+      const { response, id } = await startHeldRegistration();
+      await agePending(id, 61);
+
+      google.search = found('new');
+      const { body } = await register(NAME_ONLY).expect(200);
+      expect(body).toMatchObject({ id, status: 'NEEDS_CONFIRMATION', candidates: [{ googlePlaceId: 'new' }] });
+      if (confirmed) await confirm(id, [candidate(body.candidates[0].id)]).expect(200);
+      const before = (await getLink(id)).body;
+
+      release();
+      expect((await response).status).toBe(201);
+      expect((await getLink(id)).body).toEqual(before);
+      expect(before.candidates).toHaveLength(1);
+      expect(before.status).toBe(confirmed ? 'CONFIRMED' : 'NEEDS_CONFIRMATION');
+    },
+  );
+
+  it('新しい解析の途中に古い解析が終わっても、結果を書き込まない', async () => {
+    const releaseOld = holdSearch('old');
+    const { response, id } = await startHeldRegistration();
+    await agePending(id, 61);
+    const releaseNew = holdSearch('new');
+    const second = register(NAME_ONLY).then((r) => r);
+    await expect.poll(() => google.searches.length).toBe(2);
+
+    releaseOld();
+    expect((await response).body).toMatchObject({ status: 'PENDING', candidates: [] });
+    releaseNew();
+    expect((await second).body).toMatchObject({ id, candidates: [{ googlePlaceId: 'new' }] });
+  });
+
+  it('Google 由来の店名・住所・位置・展開後の URL と API キーが、DB とログに残らない', async () => {
+    preparePlace();
+    const { body } = await register(SHORT).expect(201);
+    await getLink(body.id).expect(200);
+    await confirm(body.id, [candidate(body.candidates[0].id)]).expect(200);
+    await getLink(body.id).expect(200);
+
+    // 失敗したときも残さない
+    google.shortLinks['https://maps.app.goo.gl/failed'] = redirectTo(EXPANDED);
+    google.search = () => new Response(JSON.stringify(DISPLAY).slice(1));
+    google.lookups = { [PLACE_ID]: status(500) };
+    google.displays[PLACE_ID] = () => new Response(JSON.stringify(DISPLAY).slice(1));
+    const { body: failure } = await register('https://maps.app.goo.gl/failed').expect(201);
+    expect(failure).toMatchObject({ status: 'FAILED', failureReason: 'UPSTREAM_ERROR' });
+    expect((await getLink(body.id).expect(200)).body.candidates[0].place).toBeNull();
+
+    let saved = '';
+    for (const table of ['SourceLink', 'LinkCandidate', 'Restaurant', 'RestaurantLink']) {
+      saved += JSON.stringify((await sql.query(`SELECT * FROM "${table}"`)).rows);
+    }
+    const logged = logs.join('\n');
+    expect(saved).toContain(PLACE_ID);
+    expect(logged).toContain(`id=${failure.id} reason=UPSTREAM_ERROR`);
+    for (const secret of ['Himitsu', 'グーグル食堂', '架空区', '35.65', '139.72', 'google.com', 'test-api-key']) {
+      expect(saved).not.toContain(secret);
+      expect(logged).not.toContain(secret);
+    }
+  });
+});
+
+it.each([undefined, ''])('GOOGLE_MAPS_API_KEY がなければ起動しない: %j', async (value) => {
+  vi.stubEnv('GOOGLE_MAPS_API_KEY', value);
+  try {
+    await expect(Test.createTestingModule({ imports: [AppModule] }).compile()).rejects.toThrow('GOOGLE_MAPS_API_KEY');
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

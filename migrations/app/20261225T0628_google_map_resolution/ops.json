@@ -1,0 +1,192 @@
+[
+  {
+    "id": "column.public.SourceLink.resolveStartedAt",
+    "label": "Add column \"resolveStartedAt\" to \"SourceLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "resolveStartedAt",
+        "table": "SourceLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"resolveStartedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SourceLink",
+          "resolveStartedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"resolveStartedAt\" on \"SourceLink\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"resolveStartedAt\"",
+        "sql": "ALTER TABLE \"public\".\"SourceLink\" ADD COLUMN \"resolveStartedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"resolveStartedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SourceLink",
+          "resolveStartedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"resolveStartedAt\" on \"SourceLink\""
+        }
+      },
+      {
+        "description": "verify column \"resolveStartedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "SourceLink",
+          "resolveStartedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.LinkCandidate.source",
+    "label": "Add column source to LinkCandidate",
+    "summary": "Adds column source to table LinkCandidate",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "source",
+        "table": "LinkCandidate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"source\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "LinkCandidate",
+          "source"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"source\" on \"LinkCandidate\""
+        }
+      },
+      {
+        "description": "ensure table \"LinkCandidate\" is empty before adding NOT NULL column without default",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"LinkCandidate\" LIMIT 1) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "LinkCandidate",
+            "column": "source",
+            "reason": "newField"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"source\"",
+        "sql": "ALTER TABLE \"public\".\"LinkCandidate\" ADD COLUMN \"source\" text NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"source\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "LinkCandidate",
+          "source"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"source\" on \"LinkCandidate\""
+        }
+      },
+      {
+        "description": "verify column \"source\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "LinkCandidate",
+          "source",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"source\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "LinkCandidate",
+          "source",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.LinkCandidate.LinkCandidate_source_check_810ff1bf",
+    "label": "Add check constraint \"LinkCandidate_source_check_810ff1bf\" on \"LinkCandidate\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "LinkCandidate_source_check_810ff1bf",
+        "table": "LinkCandidate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"LinkCandidate_source_check_810ff1bf\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LinkCandidate_source_check_810ff1bf",
+          "public",
+          "\"public\".\"LinkCandidate\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"LinkCandidate_source_check_810ff1bf\" on \"LinkCandidate\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"LinkCandidate_source_check_810ff1bf\"",
+        "sql": "ALTER TABLE \"public\".\"LinkCandidate\" ADD CONSTRAINT \"LinkCandidate_source_check_810ff1bf\" CHECK (\"source\" IN ('URL_ID', 'SEARCH', 'BOTH'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"LinkCandidate_source_check_810ff1bf\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "LinkCandidate_source_check_810ff1bf",
+          "public",
+          "\"public\".\"LinkCandidate\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

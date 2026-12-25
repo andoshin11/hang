@@ -1,3 +1,4 @@
+import type { Place } from '../google-map/places-client.js';
 import type { Db, Tx } from '../prisma/db.js';
 import type { LinkProvider } from './normalize-url.js';
 
@@ -21,12 +22,22 @@ export interface LinkResponse {
   createdAt: string;
 }
 
+type WithPlace<T> = T & { place: Place | null };
+
+/** 表示用の店名・住所を加えた形。`GET /links/:id` だけが返す */
+export interface LinkDetailResponse extends LinkResponse {
+  candidates: WithPlace<LinkResponse['candidates'][number]>[];
+  restaurants: WithPlace<LinkResponse['restaurants'][number]>[];
+}
+
 export type LinkFilter = { id: string } | { normalizedUrl: string };
 
 export async function findLink({ orm }: Pick<Db | Tx, 'orm'>, filter: LinkFilter): Promise<LinkResponse | null> {
   const link = await orm.public.SourceLink.where(filter)
     .include('candidates', (candidate) =>
-      candidate.select('id', 'googlePlaceId', 'confidence').orderBy([(c) => c.createdAt.asc(), (c) => c.id.asc()]),
+      candidate
+        .select('id', 'googlePlaceId', 'confidence')
+        .orderBy([(c) => c.confidence.desc({ nulls: 'last' }), (c) => c.createdAt.asc(), (c) => c.id.asc()]),
     )
     .include('restaurants', (restaurantLink) =>
       restaurantLink

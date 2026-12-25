@@ -15,7 +15,7 @@ const X_HOSTS = new Set(['x.com', 'twitter.com'].flatMap((h) => [h, `www.${h}`, 
 const INSTAGRAM_HOSTS = new Set(['www.instagram.com', 'instagram.com']);
 
 /** 残すクエリ。normalizedUrl に付ける順（名前順）に並べている */
-const GOOGLE_QUERY_KEYS = ['api', 'cid', 'q', 'query', 'query_place_id'];
+const GOOGLE_QUERY_KEYS = ['api', 'cid', 'ftid', 'q', 'query', 'query_place_id'];
 
 /** URL のサービスを判別し、同じ投稿・店舗の URL が同じ文字列になるようにそろえる */
 export function normalizeUrl(input: string): NormalizedLink {
@@ -55,7 +55,7 @@ function normalizeGoogleMap(url: URL): Match {
 
   let path: string | undefined;
   if (url.hostname === 'maps.google.com') {
-    if (url.pathname === '/' && has('q', 'cid')) path = '/maps';
+    if (/^\/(maps\/?)?$/.test(url.pathname) && has('q', 'cid')) path = '/maps';
   } else if (GOOGLE_HOSTS.has(url.hostname)) {
     const [root, kind, ...rest] = pathSegments(url);
     if (root === 'maps' && kind === undefined) {
@@ -75,11 +75,12 @@ function normalizeGoogleMap(url: URL): Match {
 }
 
 /** 地図の表示位置を表す `@緯度,経度,縮尺`。店名が @ で始まる場合と区別するため、数値まで見る */
-function isMapViewport(segment: string): boolean {
+export function isMapViewport(segment: string): boolean {
   return /^(@|%40)-?\d+(\.\d+)?,-?\d+(\.\d+)?(,|$)/.test(segment);
 }
 
-function normalizeShortGoogleMap(url: URL): Match {
+/** 展開が必要な短縮 URL なら、そろえた URL を返す */
+export function normalizeShortGoogleMap(url: URL): Match {
   const segments = pathSegments(url);
   let base: string;
   if (url.hostname === 'maps.app.goo.gl') {
@@ -110,7 +111,7 @@ function normalizeInstagram(url: URL): Match {
   return { provider: 'INSTAGRAM', normalizedUrl: `https://www.instagram.com/p/${code}/` };
 }
 
-function pathSegments(url: URL): string[] {
+export function pathSegments(url: URL): string[] {
   return url.pathname.split('/').filter((segment) => segment !== '');
 }
 
