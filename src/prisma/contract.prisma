@@ -1,0 +1,74 @@
+// use prisma-8
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+enum LinkProvider {
+  GOOGLE_MAP
+  X
+  INSTAGRAM
+}
+
+enum LinkStatus {
+  PENDING
+  NEEDS_CONFIRMATION
+  CONFIRMED
+  FAILED
+}
+
+/// 確定した店舗
+model Restaurant {
+  id                 Uuid               @id @onCreate(uuid(7))
+  googlePlaceId      String?            @unique
+  /// place ID を最後に取得・更新した日時
+  placeIdRefreshedAt DateTime?
+  /// ユーザーの入力値。Google 由来の値は入れない
+  name               String?
+  /// ユーザーの入力値。Google 由来の値は入れない
+  address            String?
+  createdAt          DateTime           @default(now())
+  updatedAt          temporal.UpdatedAt
+  links              RestaurantLink[]
+
+  @@check(expression: sql`"googlePlaceId" IS NOT NULL OR (name IS NOT NULL AND btrim(name) <> '')`, name: "restaurant_place_id_or_name")
+}
+
+/// 送られたリンク
+model SourceLink {
+  id            Uuid               @id @onCreate(uuid(7))
+  originalUrl   String
+  normalizedUrl String             @unique
+  provider      LinkProvider
+  status        LinkStatus         @default(PENDING)
+  failureReason String?
+  createdAt     DateTime           @default(now())
+  updatedAt     temporal.UpdatedAt
+  candidates    LinkCandidate[]
+  restaurants   RestaurantLink[]
+}
+
+/// 確認待ちの候補
+model LinkCandidate {
+  id            Uuid       @id @onCreate(uuid(7))
+  sourceLinkId  Uuid
+  googlePlaceId String
+  /// 0 から 1 の確信度
+  confidence    Float?
+  createdAt     DateTime   @default(now())
+  sourceLink    SourceLink @relation(fields: [sourceLinkId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceLinkId, googlePlaceId])
+}
+
+/// 確認済みの紐付け
+model RestaurantLink {
+  restaurantId Uuid
+  sourceLinkId Uuid
+  confirmedAt  DateTime   @default(now())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  sourceLink   SourceLink @relation(fields: [sourceLinkId], references: [id], onDelete: Cascade)
+
+  @@id([restaurantId, sourceLinkId])
+  @@index([sourceLinkId])
+}

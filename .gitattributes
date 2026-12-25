@@ -1,0 +1,5 @@
+src/prisma/contract.json linguist-generated
+src/prisma/contract.d.ts linguist-generated
+migrations/app/*/*.json linguist-generated
+migrations/snapshots/** linguist-generated
+package-lock.json linguist-generated

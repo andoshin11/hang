@@ -1,0 +1,662 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.LinkCandidate",
+    "label": "Create table \"LinkCandidate\"",
+    "summary": "Creates table \"LinkCandidate\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "LinkCandidate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"LinkCandidate\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LinkCandidate\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"LinkCandidate\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"LinkCandidate\"",
+        "sql": "CREATE TABLE \"public\".\"LinkCandidate\" (\n  \"confidence\" float8,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"googlePlaceId\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"sourceLinkId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"LinkCandidate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"LinkCandidate\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"LinkCandidate\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Restaurant",
+    "label": "Create table \"Restaurant\"",
+    "summary": "Creates table \"Restaurant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Restaurant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Restaurant\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Restaurant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Restaurant\"",
+        "sql": "CREATE TABLE \"public\".\"Restaurant\" (\n  \"address\" text,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"googlePlaceId\" text,\n  \"id\" uuid NOT NULL,\n  \"name\" text,\n  \"placeIdRefreshedAt\" timestamptz(3),\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"restaurant_place_id_or_name_8682f9f6\" CHECK (\"googlePlaceId\" IS NOT NULL OR (name IS NOT NULL AND btrim(name) <> ''))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Restaurant\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Restaurant\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Restaurant\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.RestaurantLink",
+    "label": "Create table \"RestaurantLink\"",
+    "summary": "Creates table \"RestaurantLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "RestaurantLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RestaurantLink\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RestaurantLink\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"RestaurantLink\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RestaurantLink\"",
+        "sql": "CREATE TABLE \"public\".\"RestaurantLink\" (\n  \"confirmedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"restaurantId\" uuid NOT NULL,\n  \"sourceLinkId\" uuid NOT NULL,\n  PRIMARY KEY (\"restaurantId\", \"sourceLinkId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RestaurantLink\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"RestaurantLink\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"RestaurantLink\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.SourceLink",
+    "label": "Create table \"SourceLink\"",
+    "summary": "Creates table \"SourceLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "SourceLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"SourceLink\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SourceLink\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"SourceLink\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"SourceLink\"",
+        "sql": "CREATE TABLE \"public\".\"SourceLink\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"failureReason\" text,\n  \"id\" uuid NOT NULL,\n  \"normalizedUrl\" text NOT NULL,\n  \"originalUrl\" text NOT NULL,\n  \"provider\" text NOT NULL,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"SourceLink_provider_check_e8b149c4\" CHECK (\"provider\" IN ('GOOGLE_MAP', 'X', 'INSTAGRAM')),\n  CONSTRAINT \"SourceLink_status_check_03daae51\" CHECK (\"status\" IN ('PENDING', 'NEEDS_CONFIRMATION', 'CONFIRMED', 'FAILED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"SourceLink\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"SourceLink\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"SourceLink\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.LinkCandidate.LinkCandidate_sourceLinkId_googlePlaceId_key",
+    "label": "Add unique constraint on \"LinkCandidate\" (sourceLinkId, googlePlaceId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "LinkCandidate_sourceLinkId_googlePlaceId_key",
+        "table": "LinkCandidate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"LinkCandidate_sourceLinkId_googlePlaceId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LinkCandidate_sourceLinkId_googlePlaceId_key",
+          "public",
+          "\"public\".\"LinkCandidate\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"LinkCandidate_sourceLinkId_googlePlaceId_key\" on \"LinkCandidate\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"LinkCandidate_sourceLinkId_googlePlaceId_key\"",
+        "sql": "ALTER TABLE \"public\".\"LinkCandidate\" ADD CONSTRAINT \"LinkCandidate_sourceLinkId_googlePlaceId_key\" UNIQUE (\"sourceLinkId\", \"googlePlaceId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"LinkCandidate_sourceLinkId_googlePlaceId_key\" exists on (sourceLinkId, googlePlaceId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "LinkCandidate_sourceLinkId_googlePlaceId_key",
+          "public",
+          "\"public\".\"LinkCandidate\"",
+          "u",
+          "[\"sourceLinkId\",\"googlePlaceId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Restaurant.Restaurant_googlePlaceId_key",
+    "label": "Add unique constraint on \"Restaurant\" (googlePlaceId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Restaurant_googlePlaceId_key",
+        "table": "Restaurant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Restaurant_googlePlaceId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Restaurant_googlePlaceId_key",
+          "public",
+          "\"public\".\"Restaurant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Restaurant_googlePlaceId_key\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Restaurant_googlePlaceId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ADD CONSTRAINT \"Restaurant_googlePlaceId_key\" UNIQUE (\"googlePlaceId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Restaurant_googlePlaceId_key\" exists on (googlePlaceId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Restaurant_googlePlaceId_key",
+          "public",
+          "\"public\".\"Restaurant\"",
+          "u",
+          "[\"googlePlaceId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.SourceLink.SourceLink_normalizedUrl_key",
+    "label": "Add unique constraint on \"SourceLink\" (normalizedUrl)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "SourceLink_normalizedUrl_key",
+        "table": "SourceLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"SourceLink_normalizedUrl_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SourceLink_normalizedUrl_key",
+          "public",
+          "\"public\".\"SourceLink\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"SourceLink_normalizedUrl_key\" on \"SourceLink\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"SourceLink_normalizedUrl_key\"",
+        "sql": "ALTER TABLE \"public\".\"SourceLink\" ADD CONSTRAINT \"SourceLink_normalizedUrl_key\" UNIQUE (\"normalizedUrl\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"SourceLink_normalizedUrl_key\" exists on (normalizedUrl)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "SourceLink_normalizedUrl_key",
+          "public",
+          "\"public\".\"SourceLink\"",
+          "u",
+          "[\"normalizedUrl\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.LinkCandidate.LinkCandidate_sourceLinkId_idx_cdde3ca4",
+    "label": "Create index \"LinkCandidate_sourceLinkId_idx_cdde3ca4\" on \"LinkCandidate\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "LinkCandidate_sourceLinkId_idx_cdde3ca4",
+        "table": "LinkCandidate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"LinkCandidate_sourceLinkId_idx_cdde3ca4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LinkCandidate_sourceLinkId_idx_cdde3ca4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"LinkCandidate_sourceLinkId_idx_cdde3ca4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"LinkCandidate_sourceLinkId_idx_cdde3ca4\"",
+        "sql": "CREATE INDEX \"LinkCandidate_sourceLinkId_idx_cdde3ca4\" ON \"public\".\"LinkCandidate\" (\"sourceLinkId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"LinkCandidate_sourceLinkId_idx_cdde3ca4\" exists on \"LinkCandidate\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"LinkCandidate_sourceLinkId_idx_cdde3ca4\"",
+          "i",
+          "I",
+          "\"public\".\"LinkCandidate\"",
+          "btree",
+          "[\"sourceLinkId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RestaurantLink.RestaurantLink_restaurantId_idx_cf3ee7d0",
+    "label": "Create index \"RestaurantLink_restaurantId_idx_cf3ee7d0\" on \"RestaurantLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RestaurantLink_restaurantId_idx_cf3ee7d0",
+        "table": "RestaurantLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RestaurantLink_restaurantId_idx_cf3ee7d0\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RestaurantLink_restaurantId_idx_cf3ee7d0\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RestaurantLink_restaurantId_idx_cf3ee7d0\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RestaurantLink_restaurantId_idx_cf3ee7d0\"",
+        "sql": "CREATE INDEX \"RestaurantLink_restaurantId_idx_cf3ee7d0\" ON \"public\".\"RestaurantLink\" (\"restaurantId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RestaurantLink_restaurantId_idx_cf3ee7d0\" exists on \"RestaurantLink\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RestaurantLink_restaurantId_idx_cf3ee7d0\"",
+          "i",
+          "I",
+          "\"public\".\"RestaurantLink\"",
+          "btree",
+          "[\"restaurantId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RestaurantLink.RestaurantLink_sourceLinkId_idx_cdde3ca4",
+    "label": "Create index \"RestaurantLink_sourceLinkId_idx_cdde3ca4\" on \"RestaurantLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RestaurantLink_sourceLinkId_idx_cdde3ca4",
+        "table": "RestaurantLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RestaurantLink_sourceLinkId_idx_cdde3ca4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RestaurantLink_sourceLinkId_idx_cdde3ca4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RestaurantLink_sourceLinkId_idx_cdde3ca4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RestaurantLink_sourceLinkId_idx_cdde3ca4\"",
+        "sql": "CREATE INDEX \"RestaurantLink_sourceLinkId_idx_cdde3ca4\" ON \"public\".\"RestaurantLink\" (\"sourceLinkId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RestaurantLink_sourceLinkId_idx_cdde3ca4\" exists on \"RestaurantLink\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RestaurantLink_sourceLinkId_idx_cdde3ca4\"",
+          "i",
+          "I",
+          "\"public\".\"RestaurantLink\"",
+          "btree",
+          "[\"sourceLinkId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.LinkCandidate.LinkCandidate_sourceLinkId_fkey",
+    "label": "Add foreign key \"LinkCandidate_sourceLinkId_fkey\" on \"LinkCandidate\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "LinkCandidate_sourceLinkId_fkey",
+        "table": "LinkCandidate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"LinkCandidate_sourceLinkId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LinkCandidate_sourceLinkId_fkey",
+          "public",
+          "\"public\".\"LinkCandidate\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"LinkCandidate_sourceLinkId_fkey\" on \"LinkCandidate\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"LinkCandidate_sourceLinkId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"LinkCandidate\"\nADD CONSTRAINT \"LinkCandidate_sourceLinkId_fkey\"\nFOREIGN KEY (\"sourceLinkId\")\nREFERENCES \"public\".\"SourceLink\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"LinkCandidate_sourceLinkId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "LinkCandidate_sourceLinkId_fkey",
+          "public",
+          "\"public\".\"LinkCandidate\"",
+          "f",
+          "[\"sourceLinkId\"]",
+          "\"public\".\"SourceLink\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RestaurantLink.RestaurantLink_restaurantId_fkey",
+    "label": "Add foreign key \"RestaurantLink_restaurantId_fkey\" on \"RestaurantLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RestaurantLink_restaurantId_fkey",
+        "table": "RestaurantLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RestaurantLink_restaurantId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RestaurantLink_restaurantId_fkey",
+          "public",
+          "\"public\".\"RestaurantLink\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RestaurantLink_restaurantId_fkey\" on \"RestaurantLink\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RestaurantLink_restaurantId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RestaurantLink\"\nADD CONSTRAINT \"RestaurantLink_restaurantId_fkey\"\nFOREIGN KEY (\"restaurantId\")\nREFERENCES \"public\".\"Restaurant\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RestaurantLink_restaurantId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RestaurantLink_restaurantId_fkey",
+          "public",
+          "\"public\".\"RestaurantLink\"",
+          "f",
+          "[\"restaurantId\"]",
+          "\"public\".\"Restaurant\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RestaurantLink.RestaurantLink_sourceLinkId_fkey",
+    "label": "Add foreign key \"RestaurantLink_sourceLinkId_fkey\" on \"RestaurantLink\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RestaurantLink_sourceLinkId_fkey",
+        "table": "RestaurantLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RestaurantLink_sourceLinkId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RestaurantLink_sourceLinkId_fkey",
+          "public",
+          "\"public\".\"RestaurantLink\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RestaurantLink_sourceLinkId_fkey\" on \"RestaurantLink\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RestaurantLink_sourceLinkId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RestaurantLink\"\nADD CONSTRAINT \"RestaurantLink_sourceLinkId_fkey\"\nFOREIGN KEY (\"sourceLinkId\")\nREFERENCES \"public\".\"SourceLink\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RestaurantLink_sourceLinkId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RestaurantLink_sourceLinkId_fkey",
+          "public",
+          "\"public\".\"RestaurantLink\"",
+          "f",
+          "[\"sourceLinkId\"]",
+          "\"public\".\"SourceLink\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]
