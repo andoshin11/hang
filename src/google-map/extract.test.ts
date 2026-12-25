@@ -22,6 +22,10 @@ describe('店名', () => {
     ['https://www.google.com/maps/place/@cafe/@35.6,139.7,17z', '@cafe'],
     ['https://www.google.com/maps/place/50%/@35.6,139.7,17z', '50%'],
     ['https://www.google.com/maps/search/?api=1&q=B&query=C', 'C'],
+    [`https://www.google.com/maps/search/${PLACE}+A%2BB/@35.6,139.7,17z/data=!3m1!4b1?query=C`, 'テスト食堂 A+B'],
+    ['https://www.google.com/maps/search/@cafe', '@cafe'],
+    ['https://www.google.com/maps/search/@35.6,139.7,17z?query=C', 'C'],
+    ['https://www.google.com/maps/search//data=!4m2', undefined],
     ['https://maps.google.com/?q=B+b', 'B b'],
     ['https://www.google.com/maps/place//@35.6,139.7,17z/data=!4m2', undefined],
     ['https://www.google.com/maps/place//data=!4m2?q=B', 'B'],
@@ -33,6 +37,7 @@ describe('店名', () => {
 
 it('店の位置がなければ、地図の表示中心があっても位置なしにする', () => {
   expect(extractPlaceHints('https://www.google.com/maps/place/A/@35.6,139.7,17z').location).toBeUndefined();
+  expect(extractPlaceHints('https://www.google.com/maps/search/A/@35.6,139.7,17z').location).toBeUndefined();
   expect(extractPlaceHints('https://www.google.com/maps/place/A/data=!3d91!4d0').location).toBeUndefined();
 });
 

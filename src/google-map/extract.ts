@@ -34,10 +34,10 @@ export function extractPlaceHints(input: string): PlaceHints {
   };
 }
 
-/** `/maps/place/` の次の部分。店名がなく、地図の表示位置や `data=` が続く URL もある */
+/** `/maps/place/` か `/maps/search/` の次の部分。店名がなく、地図の表示位置や `data=` が続く URL もある */
 function nameInPath(url: URL): string | undefined {
   const [root, kind, segment] = pathSegments(url);
-  if (root !== 'maps' || kind !== 'place' || segment === undefined) return undefined;
+  if (root !== 'maps' || (kind !== 'place' && kind !== 'search') || segment === undefined) return undefined;
   if (isMapViewport(segment) || segment.startsWith('data=')) return undefined;
   return decode(segment.replaceAll('+', ' ')).trim() || undefined;
 }

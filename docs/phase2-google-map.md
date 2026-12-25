@@ -76,7 +76,7 @@ flowchart TD
 
 | 取り出すもの | 場所 |
 |---|---|
-| 店名 | `/maps/place/` の次の部分。なければ `query`、`q` |
+| 店名 | `/maps/place/` か `/maps/search/` の次の部分。`+` は空白に直し、地図の表示位置と `data=` は店名とみなさない。なければ `query`、`q` |
 | 店の位置 | `!3d{緯度}!4d{経度}` |
 | 識別子 | `!1s0x{16 進数}:0x{16 進数}`、または `ftid` |
 | place ID | `query_place_id` |

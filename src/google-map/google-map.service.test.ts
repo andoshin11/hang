@@ -119,8 +119,12 @@ describe('Places API の呼び出し', () => {
     expect(high!['longitude']).toBeCloseTo(139.7265, 4);
   });
 
-  it('位置が取れなければ、範囲を指定せずに検索する', async () => {
-    await resolve('https://www.google.com/maps/place/Foo/@35.6,139.7,17z');
+  it.each(['place', 'search'])('位置が取れなければ、範囲を指定せずに検索する: /maps/%s/', async (kind) => {
+    google.search = found('a');
+    expect(await resolve(`https://www.google.com/maps/${kind}/Foo+Bar/@35.6,139.7,17z`)).toMatchObject({
+      candidates: [{ googlePlaceId: 'a', confidence: 0.5, source: 'SEARCH' }],
+    });
+    expect(google.searches[0]!.body).toMatchObject({ textQuery: 'Foo Bar' });
     expect(google.searches[0]!.body).not.toHaveProperty('locationRestriction');
   });
 
