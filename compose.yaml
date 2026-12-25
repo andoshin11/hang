@@ -1,0 +1,23 @@
+name: hang
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      # ローカル開発専用の値。外部に公開しないよう 127.0.0.1 だけで待ち受ける
+      POSTGRES_USER: hang
+      POSTGRES_PASSWORD: hang
+      POSTGRES_DB: hang
+    ports:
+      - "127.0.0.1:${HANG_DB_PORT:-57318}:5432"
+    volumes:
+      # Postgres 18 のイメージは /var/lib/postgresql の下にバージョン別のディレクトリを作る
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hang -d hang"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

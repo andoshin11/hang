@@ -1,0 +1,32 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
+
+import type { LinkResponse } from './link-response.js';
+import { LinksService } from './links.service.js';
+import { parseConfirmRequest, parseRegisterRequest } from './requests.js';
+
+@Controller('links')
+export class LinksController {
+  constructor(@Inject(LinksService) private readonly links: LinksService) {}
+
+  @Post()
+  async register(
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<LinkResponse> {
+    const { link, created } = await this.links.register(parseRegisterRequest(body).url);
+    response.status(created ? 201 : 200);
+    return link;
+  }
+
+  @Get(':id')
+  get(@Param('id') id: string): Promise<LinkResponse> {
+    return this.links.get(id);
+  }
+
+  @Post(':id/confirm')
+  @HttpCode(200)
+  confirm(@Param('id') id: string, @Body() body: unknown): Promise<LinkResponse> {
+    return this.links.confirm(id, parseConfirmRequest(body));
+  }
+}
