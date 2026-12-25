@@ -25,6 +25,23 @@
     "namespaces": {
       "public": {
         "enum": {
+          "CandidateSource": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "URL_ID",
+                "value": "URL_ID"
+              },
+              {
+                "name": "SEARCH",
+                "value": "SEARCH"
+              },
+              {
+                "name": "BOTH",
+                "value": "BOTH"
+              }
+            ]
+          },
           "LinkProvider": {
             "codecId": "pg/text@1",
             "members": [
@@ -98,6 +115,19 @@
                   "kind": "scalar"
                 }
               },
+              "source": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "CandidateSource",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "sourceLinkId": {
                 "nullable": false,
                 "type": {
@@ -137,6 +167,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "source": {
+                  "column": "source"
                 },
                 "sourceLinkId": {
                   "column": "sourceLinkId"
@@ -382,6 +415,16 @@
                   "plane": "domain"
                 }
               },
+              "resolveStartedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -458,6 +501,9 @@
                 "provider": {
                   "column": "provider"
                 },
+                "resolveStartedAt": {
+                  "column": "resolveStartedAt"
+                },
                 "status": {
                   "column": "status"
                 },
@@ -479,6 +525,13 @@
         "entries": {
           "table": {
             "LinkCandidate": {
+              "checks": [
+                {
+                  "expression": "\"source\" IN ('URL_ID', 'SEARCH', 'BOTH')",
+                  "name": "LinkCandidate_source_check_810ff1bf",
+                  "prefix": "LinkCandidate_source_check"
+                }
+              ],
               "columns": {
                 "confidence": {
                   "codecId": "pg/float8@1",
@@ -506,6 +559,17 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "source": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CandidateSource",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "sourceLinkId": {
                   "codecId": "pg/uuid@1",
@@ -782,6 +846,14 @@
                     "plane": "storage"
                   }
                 },
+                "resolveStartedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "status": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -823,6 +895,14 @@
             }
           },
           "valueSet": {
+            "CandidateSource": {
+              "kind": "valueSet",
+              "values": [
+                "URL_ID",
+                "SEARCH",
+                "BOTH"
+              ]
+            },
             "LinkProvider": {
               "kind": "valueSet",
               "values": [
@@ -846,7 +926,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b82bea68e58346410c48079e6d95988fdd4ff039f6553f6af8ff3e5da067eb3d"
+    "storageHash": "14f404cee0499bd66310116c78813c7fee0fbe5cbddee36d41d776a88b28d98d"
   },
   "execution": {
     "executionHash": "704f8927aa20deb5dbbec946af58f302f6f2b5536ee6a2a443b51cea4d720a5f",

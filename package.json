@@ -12,6 +12,7 @@
     "db:down": "docker compose down",
     "db:migrate": "prisma db migrate",
     "db:up": "docker compose up -d --wait",
+    "evaluate": "node --enable-source-maps dist/evaluate/main.js",
     "lint": "eslint .",
     "migration:plan": "prisma migration plan",
     "start": "node --enable-source-maps --env-file-if-exists=.env dist/main.js",

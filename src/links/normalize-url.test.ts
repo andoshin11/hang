@@ -26,6 +26,10 @@ describe('Google Map', () => {
     ['https://www.google.com/maps/?cid=123', 'https://www.google.com/maps?cid=123'],
     ['https://maps.google.com/?cid=123&hl=ja', 'https://www.google.com/maps?cid=123'],
     ['https://maps.google.com?q=foo', 'https://www.google.com/maps?q=foo'],
+    ['https://maps.google.com/maps?q=foo&hl=ja', 'https://www.google.com/maps?q=foo'],
+    ['http://maps.google.com/maps/?cid=123', 'https://www.google.com/maps?cid=123'],
+    // 識別子は残す
+    ['https://maps.google.com/?q=foo&ftid=0x1:0x2&entry=gps', 'https://www.google.com/maps?ftid=0x1%3A0x2&q=foo'],
     // 短縮 URL は展開せず、大文字・小文字も変えない
     ['https://maps.app.goo.gl/AbCd123?g_st=ic', 'https://maps.app.goo.gl/AbCd123'],
     ['http://goo.gl/maps/AbCd123/', 'https://goo.gl/maps/AbCd123'],
@@ -99,6 +103,10 @@ describe('対応外の URL は UNSUPPORTED_URL', () => {
     'https://www.google.com/MAPS/place/Foo',
     'https://www.google.fr/maps/place/Foo',
     'https://maps.google.com/',
+    'https://maps.google.com/maps',
+    'https://maps.google.com/maps?ll=35.6,139.7',
+    'https://maps.google.com/maps/place/Foo',
+    'https://maps.google.com/foo?q=foo',
     'https://maps.app.goo.gl/',
     'https://maps.app.goo.gl/a/b',
     'https://goo.gl/abc',
