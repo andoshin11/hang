@@ -136,6 +136,23 @@ describe('Places API の呼び出し', () => {
     expect(google.searches).toEqual([]);
   });
 
+  it('座標だけの URL は、通信せずに 0 件にする', async () => {
+    expect(await resolve('https://maps.google.com/?q=35.6592,139.7243')).toEqual({
+      status: 'NEEDS_CONFIRMATION',
+      candidates: [],
+      cidOnly: false,
+    });
+    expect(google.requests).toEqual([]);
+  });
+
+  it('place_id: の値は検索せず、place ID として照会する', async () => {
+    google.addPlace(PLACE_ID);
+    expect(await resolve(`https://www.google.com/maps/place/?q=place_id:${PLACE_ID}`)).toMatchObject({
+      candidates: [{ googlePlaceId: PLACE_ID, confidence: 0.7, source: 'URL_ID' }],
+    });
+    expect(google.requests.map(({ url }) => url.pathname)).toEqual([`/v1/places/${PLACE_ID}`]);
+  });
+
   it('照会は ID だけを取得する', async () => {
     await resolve(FULL);
     const lookup = google.requests.find(({ method }) => method === 'GET');
