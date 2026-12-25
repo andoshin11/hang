@@ -138,7 +138,7 @@ stateDiagram-v2
 
 | サービス | 受け付ける URL | 正規化後 |
 |---|---|---|
-| Google Map | `www.google.com`、`google.com`、`www.google.co.jp`、`google.co.jp` の `/maps/place/...`、`/maps/search/...`、`/maps?q=...`、`/maps?cid=...`。`maps.google.com` の `/?q=...`、`/?cid=...` | `https://www.google.com/maps...`。`@緯度,経度,縮尺` の部分と、`q`、`cid`、`api`、`query`、`query_place_id` 以外のクエリを除く |
+| Google Map | `www.google.com`、`google.com`、`www.google.co.jp`、`google.co.jp` の `/maps/place/...`、`/maps/search/...`、`/maps?q=...`、`/maps?cid=...`。`maps.google.com` の `/?q=...`、`/?cid=...`、`/maps?q=...`、`/maps?cid=...` | `https://www.google.com/maps...`。`@緯度,経度,縮尺` の部分と、`q`、`cid`、`api`、`query`、`query_place_id` 以外のクエリを除く |
 | Google Map（短縮） | `maps.app.goo.gl/{code}`、`goo.gl/maps/{code}` | クエリを除く。展開はしない |
 | X | `x.com`、`twitter.com` とその `www.`・`mobile.` の `/{user}/status/{id}`、`/i/status/{id}`、`/i/web/status/{id}` | `https://x.com/i/status/{id}` |
 | Instagram | `www.instagram.com`、`instagram.com` の `/p/{code}`、`/reel/{code}`、`/reels/{code}`、`/{user}/p/{code}`、`/{user}/reel/{code}` | `https://www.instagram.com/p/{code}/` |

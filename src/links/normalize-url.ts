@@ -55,7 +55,7 @@ function normalizeGoogleMap(url: URL): Match {
 
   let path: string | undefined;
   if (url.hostname === 'maps.google.com') {
-    if (url.pathname === '/' && has('q', 'cid')) path = '/maps';
+    if (/^\/(maps\/?)?$/.test(url.pathname) && has('q', 'cid')) path = '/maps';
   } else if (GOOGLE_HOSTS.has(url.hostname)) {
     const [root, kind, ...rest] = pathSegments(url);
     if (root === 'maps' && kind === undefined) {
