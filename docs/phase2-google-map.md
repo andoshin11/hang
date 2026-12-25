@@ -1,0 +1,258 @@
+# 段階 2（Google Map）仕様書
+
+最終更新: 2026-12-25
+
+[PoC ロードマップ](./roadmap.md)の段階 2 で作るものを定める。[段階 1](./phase1-foundation.md) の API とデータモデルを土台にする。
+
+## 目的
+
+Google Map のリンクから place ID を特定し、店舗の候補としてユーザーに見せる。保存は、段階 1 と同じくユーザーが確認した後に行う。
+
+## 範囲
+
+| 作るもの | 作らないもの |
+|---|---|
+| 短縮 URL の展開 | X・Instagram の解析（段階 3・4） |
+| URL からの店名・位置・識別子の取り出し | `cid` だけの URL の自動解析 |
+| Places API による検索と照合 | 解析の非同期化、ジョブキュー |
+| 候補と確定済み店舗の店名・住所の表示用取得 | 画面 |
+| 正解率を測る評価用コマンド | place ID の定期更新 |
+
+## 実リンクでの確認結果
+
+2026-12-25 に、店舗ページの短縮 URL 1 件と Places API (New) で確かめた。
+
+| 確かめたこと | 結果 |
+|---|---|
+| 短縮 URL の展開 | 1 回の転送で `www.google.com/maps/place/...` になった |
+| 展開後の URL に place ID があるか | ない。`0x...:0x...` 形式の識別子がある |
+| 店名と位置で検索 | 1 件だけ返り、識別子から計算した place ID と一致した |
+| 存在しない短縮 URL | `404` が返った |
+| 存在しない place ID の照会 | `404`（`NOT_FOUND`）が返った |
+| `cid` だけの URL | 転送先に店名や識別子が出ず、店舗を特定できなかった |
+
+同じ地点で検索条件を変えた結果は次のとおり。`pageSize` は 5 とした。
+
+| 検索語 | 範囲を優先（`locationBias`、半径 200 m） | 範囲を限定（`locationRestriction`、約 400 m 四方） |
+|---|---|---|
+| サンプルの店名 | 1 件 | 1 件（同じ店） |
+| チェーン店の名前 A | 5 件 | 1 件（左の 5 件に含まれない） |
+| チェーン店の名前 B | 5 件 | 1 件（左の 5 件に含まれない） |
+| 実在しない店名 | 5 件 | 1 件 |
+
+ここから 2 つのことを決めた。
+
+- **検索は範囲を限定する。** 優先するだけでは、範囲外の店舗が上位に並ぶ。
+- **検索結果だけでは正しい店と判断しない。** 実在しない店名でも結果が返るため、識別子から計算した place ID と照合する。
+
+## 処理の流れ
+
+`POST /links` の中で同期的に行う。
+
+```mermaid
+flowchart TD
+    A[リンクを PENDING で保存] --> B{短縮 URL か}
+    B -- はい --> C[転送先の URL を取得]
+    B -- いいえ --> D[店名・位置・識別子を取り出す]
+    C --> D
+    D --> E[Places API で検索]
+    D --> F[識別子から place ID を計算して照会]
+    E --> G[照合して候補を決める]
+    F --> G
+    G --> H[候補を保存し NEEDS_CONFIRMATION にする]
+```
+
+外部への通信は、データベースのトランザクションの外で行う。
+
+### 1. 短縮 URL の展開
+
+- 通信するのは `maps.app.goo.gl` と、`goo.gl/maps/` だけとする。自動の転送は使わず、`Location` ヘッダーを 1 回ずつ読む。
+- 転送先が段階 1 で受け付ける Google Map の URL になったら止める。Google Map のページ本体は取得しない。
+- 転送先が短縮 URL のときだけ続け、3 回で打ち切る。それ以外のホストへは通信しない。
+- 展開後の URL は、店名と位置を含むため DB にもログにも残さない。
+
+### 2. 情報の取り出し
+
+| 取り出すもの | 場所 |
+|---|---|
+| 店名 | `/maps/place/` の次の部分。なければ `query`、`q` |
+| 店の位置 | `!3d{緯度}!4d{経度}` |
+| 識別子 | `!1s0x{16 進数}:0x{16 進数}`、または `ftid` |
+| place ID | `query_place_id` |
+
+- `@緯度,経度` は地図の表示中心で、店の位置とは異なる。`!3d`・`!4d` がないときも使わない。
+- `ftid` は、`q` と組み合わせた共有 URL に付くことがあるとされる。サンプルでは確認できていないため、段階 0 のデータで確かめる。
+- `query_place_id` は Google の公式ドキュメントにある指定方法。`!` で始まる項目、識別子、`ftid` は公式の説明が見つからず、形式が変わる可能性がある。
+
+### 3. Places API での検索
+
+`POST https://places.googleapis.com/v1/places:searchText` を呼ぶ。
+
+```json
+{
+  "textQuery": "店名",
+  "pageSize": 3,
+  "languageCode": "ja",
+  "regionCode": "JP",
+  "locationRestriction": {
+    "rectangle": {
+      "low": { "latitude": 35.6574, "longitude": 139.7221 },
+      "high": { "latitude": 35.6610, "longitude": 139.7265 }
+    }
+  }
+}
+```
+
+- `X-Goog-FieldMask` は `places.id` だけにする。この使い方は無料で、月の上限がない。
+- 矩形は、店の位置から東西南北に約 200 m とする。
+- 位置が取れないときは範囲を指定せずに検索する。
+- 店名が取れないときは検索しない。
+
+### 4. 識別子からの place ID の計算
+
+識別子 `0x{A}:0x{B}` の A と B を、それぞれ 8 バイトのリトルエンディアンにする。次の並びをつなぎ、パディングなしの base64url にする。
+
+```text
+0A 12 09 {A の 8 バイト} 11 {B の 8 バイト}
+```
+
+| 入力 | 出力 |
+|---|---|
+| `0x60188b706264af7b:0x5836afbc4b21cb5d` | `ChIJe69kYnCLGGARXcshS7yvNlg` |
+
+この変換は公式に説明されたものではない。計算した place ID と `query_place_id` は、必ず `GET https://places.googleapis.com/v1/places/{placeId}` で照会する。`X-Goog-FieldMask` は `id` だけにし、応答に入っている `id` を使う。`404` のときは、その place ID を捨てる。
+
+### 5. 候補の決め方
+
+「URL の ID」は、照会に成功した `query_place_id` か、計算した place ID を指す。両方あれば `query_place_id` を優先する。
+
+| 状況 | 候補 | `confidence` |
+|---|---|---|
+| URL の ID と検索 1 位が一致 | その 1 件だけ | 0.95 |
+| URL の ID が検索 2 位以下にある | URL の ID を 1 件目にし、残りの検索結果を続ける | 0.8、以降 0.3、0.2 |
+| URL の ID が検索結果にない | 同上 | 0.7、以降 0.3、0.2 |
+| URL の ID がない | 検索結果を順に並べる | 0.5、0.3、0.2 |
+| どちらもない | 0 件。ユーザーが手入力する | なし |
+
+- 候補は最大 3 件とし、`confidence` の高い順に返す。
+- `confidence` は並び順のための仮の値で、確率ではない。段階 0 のデータで見直す。
+
+## 失敗と再試行
+
+候補が 0 件のときは失敗ではなく、`NEEDS_CONFIRMATION` にする。通信などの問題で解析を終えられなかったときだけ `FAILED` にし、`failureReason` に次の値を入れる。
+
+| `failureReason` | 条件 |
+|---|---|
+| `SHORT_LINK_NOT_FOUND` | 短縮 URL が `404` を返した |
+| `SHORT_LINK_UNRESOLVED` | 転送先が Google Map の URL ではない、または 3 回で展開できない |
+| `UPSTREAM_TIMEOUT` | 時間内に応答がない |
+| `UPSTREAM_ERROR` | Places API か短縮 URL が `5xx` などを返した |
+| `PLACES_QUOTA_EXCEEDED` | Places API が `429` を返した |
+| `PLACES_AUTH_ERROR` | API キーが無効、または制限で拒否された |
+
+- 1 回の通信は 3 秒、解析全体は 10 秒で打ち切る。`5xx` と時間切れは 1 回だけ再試行する。
+- 検索と照会の片方だけが失敗したときは、成功した方の結果で候補を決める。成功した方の候補が 0 件なら `FAILED` にする。
+- 解析が失敗しても `POST /links` は `201` を返し、`status` で失敗を伝える。
+- 次のどちらかのリンクが `POST /links` で再び送られたら、解析をやり直す。返す HTTP ステータスは `200` のまま。
+  - `FAILED` のリンク
+  - `PENDING` のまま 60 秒を過ぎたリンク
+- 解析の開始時に `resolveStartedAt` を更新し、結果は `status` が `PENDING` で、`resolveStartedAt` が開始時の値と同じときだけ書き込む。古い解析が新しい結果を上書きすることと、確認済みのリンクを戻すことを防ぐ。
+- やり直しで得た候補は、前の候補と入れ替える。
+
+## API の変更
+
+`GET /links/:id` の `candidates` と `restaurants` の要素に、表示用の `place` を加える。
+
+```json
+{
+  "id": "019b5400-0000-7000-8000-000000000002",
+  "googlePlaceId": "ChIJe69kYnCLGGARXcshS7yvNlg",
+  "confidence": 0.95,
+  "place": {
+    "name": "Google から取得した店名",
+    "address": "Google から取得した住所",
+    "googleMapsUri": "https://maps.google.com/?cid=..."
+  }
+}
+```
+
+- ユーザーが店舗を確認するには店名が要るため、この段階で加える。
+- 値は Place Details で都度取得し、DB にもログにも残さない。
+- place ID がない店舗と、取得に失敗したときは `place` を `null` にする。取得に失敗しても `GET /links/:id` は `200` を返す。
+- `POST /links` と確認 API の応答には `place` を含めない。クライアントは `GET /links/:id` で取得する。
+- 画面に出すときは Google Maps の帰属表示が必要になる。
+
+`POST /links` と `POST /links/:id/confirm` の入力は変えない。
+
+## データモデルの変更
+
+```prisma
+enum CandidateSource {
+  URL_ID
+  SEARCH
+  BOTH
+}
+```
+
+| モデル | 加える項目 | 用途 |
+|---|---|---|
+| `SourceLink` | `resolveStartedAt DateTime?` | 解析のやり直しと競合の制御 |
+| `LinkCandidate` | `source CandidateSource` | 候補の出どころ。どの方法が効いたかを段階 5 で比べる |
+
+`source` は必須とする。段階 1 では候補が作られないため、既存データの移行は要らない。
+
+## 段階 1 からの変更
+
+- URL の正規化で残すクエリに `ftid` を加える。今の決まりでは、識別子が正規化で消える。
+- 解析には正規化後の URL ではなく、`originalUrl` を使う。
+
+## 費用
+
+公式の料金表による。金額は 1,000 回あたり。
+
+| 呼び出し | 区分 | 無料枠（月） | 超えた分 |
+|---|---|---|---|
+| 検索（`places.id` だけ） | Text Search Essentials (IDs Only) | 無制限 | なし |
+| 照会（`id` だけ） | Place Details Essentials (IDs Only) | 無制限 | なし |
+| 表示用の取得（店名、住所、Google Map の URL） | Place Details Pro | 5,000 回 | $17 |
+
+表示用の取得は、候補と店舗 1 件につき 1 回かかる。Field Mask に項目を足すと区分が上がることがあるため、テストで固定する。
+
+## 秘密情報
+
+- API キーは環境変数 `GOOGLE_MAPS_API_KEY` で渡す。設定されていなければ起動時にエラーにする。
+- キーは Places API (New) だけに制限する。
+- キーはヘッダーで送り、URL、ログ、エラー応答に含めない。
+
+## テストと評価
+
+- 自動テストと CI では外部へ通信せず、応答を固定した代役を使う。
+- 評価用コマンドは、リポジトリの外にある CSV（ケース ID、URL、正解の place ID）を読み、評価表の「結果」シートに貼れる CSV を出す。実リンクはリポジトリに入れない。
+- 正解率は、候補の 1 件目が正解と一致した割合とする。
+- `cid` だけの URL は自動で特定できないため、評価用 30 件に含めず、別に集計する。
+
+## 完了条件
+
+- [ ] サンプルの短縮 URL から正しい place ID が 1 件だけ候補に出る。
+- [ ] 識別子から place ID を計算する処理が、上の表の例と一致する。
+- [ ] 「候補の決め方」の 5 つの状況を、それぞれ自動テストで確かめられる。
+- [ ] 許可していないホストへの転送では、そのホストへ通信しない。
+- [ ] 同じ店舗を指す別々のリンクを確認しても、店舗が 1 件になる。
+- [ ] 解析に失敗したリンクを、手入力で確認できる。再送で解析をやり直せる。
+- [ ] 解析中に確認や再送が重なっても、結果が上書きされない。
+- [ ] Google 由来の店名・住所・位置・展開後の URL が、DB とログに残らない。
+- [ ] 段階 0 の Google Map 30 件のうち、29 件以上で候補の 1 件目が正解になる。
+
+## 未決事項
+
+- **`FAILED` のときの再試行を、ユーザーの再送だけに頼ってよいか。** 本開発で非同期にするときに見直す。
+- **識別子の計算方法がどれだけ当たるか。** 確認できたのは 1 件だけで、段階 0 のデータで測る。
+
+## 参照
+
+- [Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search)
+- [Place Details (New)](https://developers.google.com/maps/documentation/places/web-service/place-details)
+- [項目ごとの料金区分](https://developers.google.com/maps/documentation/places/web-service/data-fields)
+- [料金表](https://developers.google.com/maps/billing-and-pricing/pricing)
+- [Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
+- [Places API のポリシー](https://developers.google.com/maps/documentation/places/web-service/policies)
