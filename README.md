@@ -7,7 +7,7 @@ Instagram・Google Map・X のリンクからレストランを特定し、ユ�
 - [段階 2（Google Map）の仕様書](docs/phase2-google-map.md)
 - [店舗データ（Overture Maps）の仕様書](docs/overture-places.md)
 
-いまは段階 2 で、Google Map のリンクから店舗の候補を出し、確認した店舗を保存できます。X と Instagram は、URL の判別・登録と、手入力した店舗の保存だけができます。
+いまは段階 2 で、Google Map のリンクから店舗の候補を出し、確認した店舗を保存できます。X と Instagram は、URL の判別・登録ができます。どのリンクでも、取り込んだ店舗データから選んだ店舗と、手入力した店舗を保存できます。
 
 ## 必要なもの
 
@@ -51,9 +51,15 @@ curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json
 # 手入力した店舗を保存する
 curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json' \
   -d '{"restaurants":[{"type":"manual","name":"テスト食堂","address":"東京都渋谷区"}]}'
+
+# 取り込んだ店舗から選んで保存する。overtureId は POST /places/search の結果の id
+curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json' \
+  -d '{"restaurants":[{"type":"overture","overtureId":"<店舗の id>"}]}'
 ```
 
-`GET /links/:id` は、候補と店舗の店名・住所を毎回 Google から取得します。月 5,000 回を超えると課金されるため、繰り返し呼ぶときは注意してください。店舗の候補を出す処理は無料です。
+`overture` には、同じ店だと確かめた Google の候補の `candidateId` と、直した `name`・`address` を添えられます。省略した店名・住所には Overture の値が入ります。同じ店舗がすでに保存されていれば、その店舗を使います。規則は[仕様書](docs/overture-places.md#保存する店舗)にあります。
+
+`GET /links/:id` は、候補と、店名を保存していない店舗の店名・住所を毎回 Google から取得します。店名を保存している店舗は Google に問い合わせず、`place` を `null` にして `name` と `address` を返します。月 5,000 回を超えると課金されるため、繰り返し呼ぶときは注意してください。店舗の候補を出す処理は無料です。
 
 解析に失敗したリンク（`FAILED`）は、同じ URL を `POST /links` にもう一度送るとやり直します。
 

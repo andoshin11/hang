@@ -38,15 +38,21 @@ model Restaurant {
   googlePlaceId      String?            @unique
   /// place ID を最後に取得・更新した日時
   placeIdRefreshedAt DateTime?
-  /// ユーザーの入力値。Google 由来の値は入れない
+  /// 選んだ店舗の Overture の ID。OverturePlace を作り直しても影響しないよう、外部キーは付けない
+  overtureId         Uuid?              @unique
+  /// ユーザーの入力値か Overture の値。Google 由来の値は入れない
   name               String?
-  /// ユーザーの入力値。Google 由来の値は入れない
+  /// ユーザーの入力値か Overture の値。Google 由来の値は入れない
   address            String?
+  /// 保存した時点の Overture の位置。latitude と longitude は必ず組で持つ。Google 由来の値は入れない
+  latitude           Float?
+  longitude          Float?
   createdAt          DateTime           @default(now())
   updatedAt          temporal.UpdatedAt
   links              RestaurantLink[]
 
   @@check(expression: sql`"googlePlaceId" IS NOT NULL OR (name IS NOT NULL AND btrim(name) <> '')`, name: "restaurant_place_id_or_name")
+  @@check(expression: sql`(latitude IS NULL) = (longitude IS NULL)`, name: "restaurant_latitude_longitude_pair")
 }
 
 /// 送られたリンク

@@ -15,8 +15,11 @@ export interface LinkResponse {
   restaurants: {
     id: string;
     googlePlaceId: string | null;
+    overtureId: string | null;
     name: string | null;
     address: string | null;
+    latitude: number | null;
+    longitude: number | null;
     confirmedAt: string;
   }[];
   createdAt: string;
@@ -43,7 +46,9 @@ export async function findLink({ orm }: Pick<Db | Tx, 'orm'>, filter: LinkFilter
       restaurantLink
         .select('confirmedAt')
         .orderBy([(r) => r.confirmedAt.asc(), (r) => r.restaurantId.asc()])
-        .include('restaurant', (restaurant) => restaurant.select('id', 'googlePlaceId', 'name', 'address')),
+        .include('restaurant', (restaurant) =>
+          restaurant.select('id', 'googlePlaceId', 'overtureId', 'name', 'address', 'latitude', 'longitude'),
+        ),
     )
     .first();
   if (!link) return null;
