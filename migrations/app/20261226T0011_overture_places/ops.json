@@ -1,0 +1,198 @@
+[
+  {
+    "id": "table.OvertureImport",
+    "label": "Create table \"OvertureImport\"",
+    "summary": "Creates table \"OvertureImport\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "OvertureImport"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OvertureImport\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OvertureImport\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OvertureImport\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"OvertureImport\"",
+        "sql": "CREATE TABLE \"public\".\"OvertureImport\" (\n  \"addedCount\" int4,\n  \"changedCount\" int4,\n  \"failureReason\" text,\n  \"finishedAt\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"missingCount\" int4,\n  \"release\" text NOT NULL,\n  \"startedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"status\" text DEFAULT 'RUNNING' NOT NULL,\n  \"totalCount\" int4,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"OvertureImport_status_check_a023d6b4\" CHECK (\"status\" IN ('RUNNING', 'SUCCEEDED', 'FAILED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"OvertureImport\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"OvertureImport\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OvertureImport\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.OverturePlace",
+    "label": "Create table \"OverturePlace\"",
+    "summary": "Creates table \"OverturePlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "OverturePlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OverturePlace\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OverturePlace\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OverturePlace\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"OverturePlace\"",
+        "sql": "CREATE TABLE \"public\".\"OverturePlace\" (\n  \"address\" text,\n  \"category\" text,\n  \"confidence\" float8,\n  \"id\" uuid NOT NULL,\n  \"lastSeenRelease\" text NOT NULL,\n  \"latitude\" float8 NOT NULL,\n  \"locality\" text,\n  \"longitude\" float8 NOT NULL,\n  \"missingSince\" text,\n  \"name\" text NOT NULL,\n  \"operatingStatus\" text,\n  \"postcode\" text,\n  \"searchNames\" text[] NOT NULL,\n  \"sources\" text[] NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"OverturePlace_searchNames_elem_not_null_3c46099e\" CHECK (array_position(\"searchNames\", NULL) IS NULL),\n  CONSTRAINT \"OverturePlace_sources_elem_not_null_c1af8fa8\" CHECK (array_position(\"sources\", NULL) IS NULL)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"OverturePlace\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"OverturePlace\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OverturePlace\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.OverturePlace.OverturePlace_latitude_longitude_idx_cf6c2b2c",
+    "label": "Create index \"OverturePlace_latitude_longitude_idx_cf6c2b2c\" on \"OverturePlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OverturePlace_latitude_longitude_idx_cf6c2b2c",
+        "table": "OverturePlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OverturePlace_latitude_longitude_idx_cf6c2b2c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OverturePlace_latitude_longitude_idx_cf6c2b2c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OverturePlace_latitude_longitude_idx_cf6c2b2c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OverturePlace_latitude_longitude_idx_cf6c2b2c\"",
+        "sql": "CREATE INDEX \"OverturePlace_latitude_longitude_idx_cf6c2b2c\" ON \"public\".\"OverturePlace\" (\"latitude\", \"longitude\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OverturePlace_latitude_longitude_idx_cf6c2b2c\" exists on \"OverturePlace\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OverturePlace_latitude_longitude_idx_cf6c2b2c\"",
+          "i",
+          "I",
+          "\"public\".\"OverturePlace\"",
+          "btree",
+          "[\"latitude\",\"longitude\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OverturePlace.OverturePlace_locality_idx_6d48c18b",
+    "label": "Create index \"OverturePlace_locality_idx_6d48c18b\" on \"OverturePlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OverturePlace_locality_idx_6d48c18b",
+        "table": "OverturePlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OverturePlace_locality_idx_6d48c18b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OverturePlace_locality_idx_6d48c18b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OverturePlace_locality_idx_6d48c18b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OverturePlace_locality_idx_6d48c18b\"",
+        "sql": "CREATE INDEX \"OverturePlace_locality_idx_6d48c18b\" ON \"public\".\"OverturePlace\" (\"locality\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OverturePlace_locality_idx_6d48c18b\" exists on \"OverturePlace\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OverturePlace_locality_idx_6d48c18b\"",
+          "i",
+          "I",
+          "\"public\".\"OverturePlace\"",
+          "btree",
+          "[\"locality\"]",
+          "[0]"
+        ]
+      }
+    ]
+  }
+]

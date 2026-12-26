@@ -57,18 +57,34 @@ curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json
 
 解析に失敗したリンク（`FAILED`）は、同じ URL を `POST /links` にもう一度送るとやり直します。
 
+## 店舗データの取り込み
+
+[Overture Maps](https://docs.overturemaps.org/guides/places/) から日本の飲食店を取り込みます。版は[公開予定の一覧](https://docs.overturemaps.org/release-calendar/)で確かめてください。公開されているのは最新の 2 版ほどです。
+
+```bash
+npm run db:migrate
+npm run build
+npm run overture:import -- 2026-12-16.0
+```
+
+- 約 100 万件を公開の S3 から読みます。API キーも AWS のアカウントも要りません。初回は、S3 を読むための DuckDB の拡張機能（httpfs）もダウンロードします。
+- 新しい版では、店舗を追加・上書きし、なくなった店舗には `missingSince` を付けます。同じ版をもう一度取り込んでも、データは変わりません。
+- 件数や ID が前回より 10% 以上減るか、内容に問題があれば中止します。中止しても途中で失敗しても、前回のデータが残ります。
+- 件数の差が正しいと確かめたときと、前回より古い版に戻すときは、`--force` を付けます。
+- 結果と失敗の理由は `OvertureImport` テーブルに残ります。
+
 ## テスト
 
 ```bash
 npm run db:up
 npm test            # すべて
-npm run test:unit   # URL の正規化、Google Map の解析、評価（Postgres は不要）
-npm run test:api    # Postgres を使う API テストだけ
+npm run test:unit   # URL の正規化、Google Map の解析、評価、店名の正規化（Postgres は不要）
+npm run test:api    # Postgres を使う API と取り込みのテストだけ
 ```
 
-API テストは、`TEST_DATABASE_URL` の DB を毎回作り直してから、コミットされているマイグレーションを適用します。開発用の DB には触りません。
+Postgres を使うテストは、`TEST_DATABASE_URL` の DB を毎回作り直してから、コミットされているマイグレーションを適用します。開発用の DB には触りません。
 
-どのテストも外部とは通信せず、API キーも要りません。Google の応答は `test/fake-google.ts` で代用します。
+どのテストも外部とは通信せず、API キーも要りません。Google の応答は `test/fake-google.ts` で代用し、Overture のデータは `test/overture-parquet.ts` で架空の店舗の Parquet を作ります。
 
 このほか、CI では `npm run lint`、`npm run typecheck`、`npm run build` も実行します。
 
