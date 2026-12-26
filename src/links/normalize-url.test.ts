@@ -60,7 +60,10 @@ describe('Instagram', () => {
     'http://instagram.com/p/AbC-_1',
     'https://www.instagram.com/reel/AbC-_1/',
     'https://www.instagram.com/reels/AbC-_1/',
+    'https://www.instagram.com/tv/AbC-_1/?igsh=xyz',
+    'https://instagram.com/tv/AbC-_1',
     'https://www.instagram.com/some.user_1/p/AbC-_1/',
+    'https://www.instagram.com/share.user/p/AbC-_1/',
     'https://www.instagram.com/some.user_1/reel/AbC-_1/photo/1',
   ])('%s', (url) => {
     expect(normalizeUrl(url)).toMatchObject({
@@ -93,6 +96,10 @@ describe('対応外の URL は UNSUPPORTED_URL', () => {
     'https://www.instagram.com/some.user/',
     'https://www.instagram.com/stories/user/123/',
     'https://www.instagram.com/reels/audio/123/',
+    'https://www.instagram.com/tv/',
+    'https://www.instagram.com/share/abc/',
+    'https://www.instagram.com/share/p/abc/',
+    'https://www.instagram.com/share/reel/abc/',
     'https://m.instagram.com/p/abc/',
     'https://www.google.com/search?q=ramen',
     'https://www.google.com/maps',

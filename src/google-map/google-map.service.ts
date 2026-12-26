@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { deadlineOf } from '../request.js';
 import { type Candidate, decideCandidates } from './candidates.js';
 import { extractPlaceHints, type PlaceHints } from './extract.js';
 import { GOOGLE_MAP_OPTIONS, type GoogleMapOptions } from './options.js';
 import { toPlaceId } from './place-id.js';
 import { type Place, PlacesClient } from './places-client.js';
-import { deadlineOf, type FailureReason, GoogleMapFailure } from './request.js';
+import { type FailureReason, GoogleMapFailure } from './request.js';
 import { expandShortLink } from './short-link.js';
 
 export type Resolution =

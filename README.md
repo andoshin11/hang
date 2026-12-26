@@ -8,7 +8,7 @@ Instagram・Google Map・X のリンクからレストランを特定し、ユ�
 - [店舗データ（Overture Maps）の仕様書](docs/overture-places.md)
 - [段階 4（Instagram）の仕様書](docs/phase4-instagram.md)
 
-いまは段階 2 で、Google Map のリンクから店舗の候補を出し、確認した店舗を保存できます。X と Instagram は、URL の判別・登録ができます。どのリンクでも、取り込んだ店舗データから選んだ店舗と、手入力した店舗を保存できます。
+Google Map のリンクから店舗の候補を出し、確認した店舗を保存できます。Instagram は投稿の埋め込みを表示でき、X は URL の判別・登録ができます。どのリンクでも、取り込んだ店舗データから選んだ店舗と、手入力した店舗を保存できます。
 
 ## 必要なもの
 
@@ -45,6 +45,9 @@ curl http://localhost:3000/links -H 'Content-Type: application/json' \
 # 状態と、候補の店名・住所を見る
 curl http://localhost:3000/links/<id>
 
+# Instagram の投稿の埋め込みを取得する
+curl http://localhost:3000/links/<id>/embed
+
 # 候補を選んで保存する
 curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json' \
   -d '{"restaurants":[{"type":"candidate","candidateId":"<候補の id>"}]}'
@@ -61,6 +64,8 @@ curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json
 `overture` には、同じ店だと確かめた Google の候補の `candidateId` と、直した `name`・`address` を添えられます。省略した店名・住所には Overture の値が入ります。同じ店舗がすでに保存されていれば、その店舗を使います。規則は[仕様書](docs/overture-places.md#保存する店舗)にあります。
 
 `GET /links/:id` は、確認前の候補と、店名を保存していない店舗の店名・住所を、毎回 Google から取得します。確認済みのリンクの候補は Google に問い合わせず、`place` を `null` にします。店名を保存している店舗も同じで、`name` と `address` を返します。月 5,000 回を超えると課金されるため、繰り返し呼ぶときは注意してください。店舗の候補を出す処理は無料です。
+
+`GET /links/:id/embed` は、Instagram の公式の oEmbed から毎回取得した `html` を、保存せずに返します。API キーは要りません。表示できないときも `200` で、`html` を `null` にして `reason` に理由を入れます。画面に表示するときの決まりは[仕様書](docs/phase4-instagram.md#画面を作るときの決まり)にあります。
 
 解析に失敗したリンク（`FAILED`）は、同じ URL を `POST /links` にもう一度送るとやり直します。
 
@@ -111,7 +116,7 @@ npm run test:api    # Postgres を使う API・取り込み・店舗検索のテ
 
 Postgres を使うテストは、`TEST_DATABASE_URL` の DB を毎回作り直してから、コミットされているマイグレーションを適用します。開発用の DB には触りません。
 
-どのテストも外部とは通信せず、API キーも要りません。Google の応答は `test/fake-google.ts` で代用し、Overture のデータは `test/overture-parquet.ts` で架空の店舗の Parquet を作ります。
+どのテストも外部とは通信せず、API キーも要りません。Google の応答は `test/fake-google.ts` で、Meta の応答は `test/instagram.test.ts` の中で代用し、Overture のデータは `test/overture-parquet.ts` で架空の店舗の Parquet を作ります。
 
 このほか、CI では `npm run lint`、`npm run typecheck`、`npm run build` も実行します。
 
