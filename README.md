@@ -111,7 +111,7 @@ curl http://localhost:3000/places/search -H 'Content-Type: application/json' \
 ```bash
 npm run db:up
 npm test            # すべて
-npm run test:unit   # URL の正規化、Google Map の解析、評価、店名の正規化（Postgres は不要）
+npm run test:unit   # URL の正規化、Google Map の解析、評価の入力とまとめ、店名の正規化（Postgres は不要）
 npm run test:api    # Postgres を使う API・取り込み・店舗検索のテストだけ
 ```
 
@@ -134,6 +134,66 @@ GOOGLE_MAPS_API_KEY="$(API キーを取り出すコマンド)" npm run evaluate 
 `--check` は、ケース ID・URL・place ID の重複と place ID の形式を確かめ、件数を集計します。誤りがあれば終了コード 1 で終わります。「確認が必要」は、正しい場合もあるため人が判断してください。4 列目以降は読まないので、メモに使えます。
 
 正解率と件数を画面に出し、評価表の「結果」シートに貼れる CSV を書き出します。列の意味は[仕様書](docs/phase2-google-map.md#テストと評価)にあります。店名・住所は取得しないため、費用はかかりません。
+
+## Instagram と X の評価
+
+投稿を見て店舗を保存できるかと、その手間を、評価専用のページで測ります。普段のアプリとは別に起動し、`127.0.0.1` だけで待ち受けます。外部には公開しないでください。担当者の番号を選ぶだけで、本人かどうかは確かめません。
+
+### 準備
+
+評価専用の DB を作ります。名前は `_evaluate` で終わらせてください。`EVALUATE_DATABASE_URL` がなければ起動せず、`DATABASE_URL` は使いません。
+
+```bash
+npm run db:up
+npm run build
+export EVALUATE_DATABASE_URL="postgresql://hang:hang@127.0.0.1:57318/hang_evaluate"
+docker compose exec postgres createdb -U hang hang_evaluate
+DATABASE_URL="$EVALUATE_DATABASE_URL" npx prisma db migrate --no-advance-ref
+DATABASE_URL="$EVALUATE_DATABASE_URL" npm run overture:import -- 2026-12-16.0
+```
+
+入力の CSV は、1 行目を見出しにし、次の順に列を並べます。リポジトリの外に置いてください。
+
+| 列 | 内容 |
+|---|---|
+| ケースID | 40 文字までの英数字・`-`・`_`。サーバーのログに出る |
+| URL | Instagram か X の投稿 |
+| 正解 | 空でもよい。読み捨てるので、ブラウザにも記録にも渡らない |
+| 担当者 | 1〜999 の番号。練習に使う投稿の 1 件だけは `練習` にする |
+| 送った人 | 任意。リンクを送った人の番号。担当者と同じなら誤りにする |
+
+### 起動
+
+```bash
+npm run evaluate:page -- <入力の CSV> <記録のフォルダー>  # http://127.0.0.1:3100
+```
+
+入力に誤りがあれば、行番号を出して止まります。ポートは `EVALUATE_PORT` で変えられます。Google とは通信しないため、API キーは要りません。止めてから同じ引数で起動し直すと、続きから始められます。
+
+友人に渡す前に、次を確かめます。
+
+- 自分用の別の DB と記録のフォルダーで、同意から最後の回答まで通す。
+- 練習の投稿が表示され、集計に使うケースと重なっていない。
+- 担当者の番号を伝える。Instagram と X に閲覧データが送られることも、先に伝える。
+
+### 記録とまとめ
+
+操作のたびに、記録のフォルダーの `records.jsonl` に 1 行ずつ追記します。列の意味と、時間の測り方は[仕様書](docs/phase4-instagram.md#評価用のページ)にあります。
+
+```bash
+npm run evaluate:summary -- <記録のフォルダー> <まとめの出力先のフォルダー>
+```
+
+`cases.csv`（評価するケース）、`practice.csv`（練習）、`evaluators.csv`（担当者ごとの最後の回答）を書き出します。すでにあるファイルは上書きしません。
+
+### 片付け
+
+評価のページを止め、要る CSV を別の場所に移してから消します。
+
+```bash
+docker compose exec postgres dropdb -U hang hang_evaluate
+rm -r <記録のフォルダー>  # 検索した語と回答が入っている
+```
 
 ## スキーマの変更
 

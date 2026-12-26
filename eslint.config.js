@@ -12,6 +12,17 @@ export default defineConfig(
     languageOptions: { parserOptions: { projectService: true } },
   },
   {
+    // 評価用のページ。ビルドせずにブラウザで動かす
+    files: ['src/evaluate-page/public/*.js'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        ['AbortSignal', 'clearTimeout', 'crypto', 'document', 'fetch', 'MutationObserver', 'performance', 'setTimeout', 'window'].map(
+          (name) => [name, 'readonly'],
+        ),
+      ),
+    },
+  },
+  {
     // supertest の body は any で返る
     files: ['test/**/*.ts'],
     rules: {

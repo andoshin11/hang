@@ -13,6 +13,8 @@
     "db:migrate": "prisma db migrate",
     "db:up": "docker compose up -d --wait",
     "evaluate": "node --enable-source-maps dist/evaluate/main.js",
+    "evaluate:page": "node --enable-source-maps dist/evaluate-page/main.js",
+    "evaluate:summary": "node --enable-source-maps dist/evaluate-page/summary-main.js",
     "lint": "eslint .",
     "migration:plan": "prisma migration plan",
     "overture:import": "node --enable-source-maps --env-file-if-exists=.env dist/overture/main.js",

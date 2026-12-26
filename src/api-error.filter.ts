@@ -32,11 +32,11 @@ function describe(exception: unknown): unknown {
 }
 
 /** クエリの失敗、接続の失敗、DB の値を読めない失敗のどれか。Prisma はクエリと接続の失敗のクラスを公開していないため、`kind` で見分ける */
-function isDatabaseError(error: Error): boolean {
+export function isDatabaseError(error: Error): boolean {
   return ('kind' in error && (error.kind === 'sql_query' || error.kind === 'sql_connection')) || isStructuredError(error);
 }
 
-function toApiError(exception: unknown): ApiError {
+export function toApiError(exception: unknown): ApiError {
   if (exception instanceof ApiError) return exception;
 
   const status = httpStatusOf(exception);
