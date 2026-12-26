@@ -3,6 +3,8 @@ name: hang
 services:
   postgres:
     image: postgres:18
+    # ログに URL、店名、検索語、位置などの値を残さない。本番でも同じ設定にする（docs/phase1-foundation.md）
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_parameter_max_length=0"]
     environment:
       # ローカル開発専用の値。外部に公開しないよう 127.0.0.1 だけで待ち受ける
       POSTGRES_USER: hang

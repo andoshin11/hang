@@ -75,7 +75,7 @@ stateDiagram-v2
 
 - `candidates` の要素は `{ "id", "googlePlaceId", "confidence" }`。
 - `restaurants` は確認済みの店舗。要素は `{ "id", "googlePlaceId", "name", "address", "confirmedAt" }`。[店舗データ](./overture-places.md#確認post-linksidconfirm-の追加)で `overtureId`、`latitude`、`longitude` を加えた。
-- 同じ URL が同時に送られたときは、`normalizedUrl` の一意制約で片方を弾き、既存のリンクを返す。
+- 同じ URL が同時に送られたときは、`normalizedUrl` の一意制約を使って片方だけを登録し、もう片方には既存のリンクを返す。違反のエラーになると Postgres のログに URL が残るため、`ON CONFLICT DO NOTHING` で違反を起こさずに飛ばす。
 
 ### リンク取得：`GET /links/:id`
 
@@ -244,6 +244,20 @@ Prisma 8.0.1 と Postgres 18 で、次の点を確認した。
 - 同じ place ID の店舗は 2 件登録できない。
 
 ロードマップの案からは、`LinkCandidate.googlePlaceId` を必須に変えた。候補に店名を保存しないため、place ID がない候補は画面に何も表示できない。X の投稿からは店名を抽出しないことにしたため、X のリンクでも候補は作らない（[段階 3](./phase3-x.md)）。
+
+## Postgres のログ
+
+Postgres のログには、エラーや遅いクエリの記録と一緒に、URL、店名、住所、位置、検索語が入ることがある。ローカルの `compose.yaml` と本番の両方で、次のように設定する。
+
+| 設定 | 値 | 防げること |
+|---|---|---|
+| `log_error_verbosity` | `terse` | 制約違反などの詳細（DETAIL）に、重複した値や行の中身が残る |
+| `log_parameter_max_length` | `0` | 遅いクエリやすべてのクエリの記録を有効にしたときに、クエリに渡した値が残る |
+
+- どちらも変更には管理者の権限が要る。本番のサービスは、この 2 つを設定できるものを選ぶ。
+- `log_parameter_max_length_on_error` は既定の `0` のままにする。エラーのときに、クエリに渡した値を残さないため。
+- 型変換のエラーのように、文面そのものに値が入るものは、この設定では防げない。本番では、Postgres のログを見られる人と保存期間を絞る。
+- エラーをまったく記録しない設定（`log_min_messages` を `fatal` にするなど）は使わない。アプリのログでも文面を捨てているため、障害の原因を追えなくなる。
 
 ## 完了条件
 

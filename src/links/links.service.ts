@@ -44,19 +44,20 @@ export class LinksService {
 
     // 段階 2 で解析するのは Google Map だけ。ほかは解析せずに確認待ちにする
     const startedAt = provider === 'GOOGLE_MAP' ? new Date() : null;
-    let created: { id: string } | undefined;
-    try {
-      created = await db.orm.public.SourceLink.select('id').create({
-        provider,
-        originalUrl,
-        normalizedUrl,
-        status: startedAt ? 'PENDING' : 'NEEDS_CONFIRMATION',
-        resolveStartedAt: startedAt,
-      });
-    } catch (error) {
-      // 同じ URL が同時に送られ、相手が先に登録した。解析も相手に任せる
-      if (!isUniqueViolation(error, 'SourceLink_normalizedUrl_key')) throw error;
-    }
+    // 同じ URL が同時に送られ、相手が先に登録したら、何も返らない。解析も相手に任せる。
+    // 一意制約の違反にすると、Postgres のログに URL が残るため、違反を起こさずに飛ばす
+    const [created] = await db.orm.public.SourceLink.select('id').createAll(
+      [
+        {
+          provider,
+          originalUrl,
+          normalizedUrl,
+          status: startedAt ? 'PENDING' : 'NEEDS_CONFIRMATION',
+          resolveStartedAt: startedAt,
+        },
+      ],
+      { onConflict: 'skip', conflictOn: ['normalizedUrl'] },
+    );
 
     if (created && startedAt) await this.resolve(created.id, originalUrl, startedAt);
     return { link: await this.read({ normalizedUrl }), created: created !== undefined };
@@ -175,14 +176,4 @@ async function markAsConfirmed(tx: Tx, id: string): Promise<void> {
   const link = await tx.orm.public.SourceLink.where({ id }).select('status').first();
   if (!link) throw new ApiError('LINK_NOT_FOUND');
   throw new ApiError(link.status === 'CONFIRMED' ? 'LINK_ALREADY_CONFIRMED' : 'LINK_NOT_READY');
-}
-
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  return (
-    error instanceof Error &&
-    'sqlState' in error &&
-    error.sqlState === '23505' &&
-    'constraint' in error &&
-    error.constraint === constraint
-  );
 }
