@@ -72,7 +72,8 @@ export class PlacesService {
 
   /**
    * 条件に合う店舗を順位の順に window 件取り出す。ring を指定すると、地点からその距離以内の店舗だけを取り出す。
-   * 同じ店名で 50 m 以内に、同じ条件に合い confidence がより高い店舗があるものには duplicate を付ける。
+   * 同じ店名で 50 m 以内に、同じ条件に合い、優先する店舗があるものには duplicate を付ける。
+   * 検索語全体が続けて現れる店舗を、すべての語を含むだけの店舗より優先し、同じなら confidence が高いものを優先する。
    */
   private async query(search: PlaceSearch, window: number, ring?: number) {
     const { raw } = this.prisma.db;
@@ -127,7 +128,8 @@ export class PlacesService {
                  AND p."searchNames"[1] = c."duplicateKey"
                  AND p.id <> c.id
                  AND ${distanceToCandidate(raw)} <= ${float(DUPLICATE_METERS)}::float8
-                 AND (coalesce(p.confidence, -1) > c.confidence OR (coalesce(p.confidence, -1) = c.confidence AND p.id < c.id))
+                 AND ((${containsName}, coalesce(p.confidence, -1)) > (c.rank < 3, c.confidence)
+                   OR ((${containsName}, coalesce(p.confidence, -1)) = (c.rank < 3, c.confidence) AND p.id < c.id))
                  AND ${filter}
              ) AS duplicate
       FROM candidates c
