@@ -33,18 +33,26 @@ const HEADER = [
   'failureReason',
 ];
 
-/** 1 行目は見出しとして読み飛ばす */
-export function readCases(text: string): Case[] {
-  const [, ...rows] = parseCsv(text);
-  if (rows.length === 0) throw new Error('評価するケースがありません。1 行目は見出しにしてください');
-  return rows.map((row, index) => {
+/** 1 行目は見出しとして分ける。左の 3 列だけを読み、値は確かめない */
+export function parseCases(text: string): { header: string[]; cases: Case[] } {
+  const [header = [], ...rows] = parseCsv(text);
+  const cases = rows.map((row) => {
     const [id = '', url = '', expectedPlaceId = ''] = row.map((value) => value.trim());
+    return { id, url, expectedPlaceId };
+  });
+  return { header, cases };
+}
+
+export function readCases(text: string): Case[] {
+  const { cases } = parseCases(text);
+  if (cases.length === 0) throw new Error('評価するケースがありません。1 行目は見出しにしてください');
+  for (const [index, { id, url }] of cases.entries()) {
     // URL は実データなので、メッセージに含めない
     if (!id || !isGoogleMapUrl(url)) {
       throw new Error(`${index + 1} 件目のケース（ID: ${id || 'なし'}）に、ケース ID か Google Map の URL がありません`);
     }
-    return { id, url, expectedPlaceId };
-  });
+  }
+  return cases;
 }
 
 /** 候補を出し、「結果」シートに貼る CSV と正解率を返す。店名・住所・位置・URL は出力しない */

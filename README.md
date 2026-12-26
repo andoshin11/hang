@@ -94,8 +94,11 @@ Postgres を使うテストは、`TEST_DATABASE_URL` の DB を毎回作り直�
 
 ```bash
 npm run build
+npm run evaluate -- --check <入力の CSV>  # 通信せずに入力だけを検査する。API キーは要らない
 GOOGLE_MAPS_API_KEY="$(API キーを取り出すコマンド)" npm run evaluate -- <入力の CSV> <出力の CSV>
 ```
+
+`--check` は、ケース ID・URL・place ID の重複と place ID の形式を確かめ、件数を集計します。誤りがあれば終了コード 1 で終わります。「確認が必要」は、正しい場合もあるため人が判断してください。4 列目以降は読まないので、メモに使えます。
 
 正解率と件数を画面に出し、評価表の「結果」シートに貼れる CSV を書き出します。列の意味は[仕様書](docs/phase2-google-map.md#テストと評価)にあります。店名・住所は取得しないため、費用はかかりません。
 
