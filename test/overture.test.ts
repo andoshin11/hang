@@ -52,22 +52,28 @@ async function getPlace(n: number) {
   return rows[0];
 }
 
-async function lastImport() {
-  const { rows } = await sql.query('SELECT * FROM "OvertureImport" ORDER BY id DESC LIMIT 1');
-  return rows[0];
+/** 取り込みの記録。順番は決まっていない（時計が戻ると、id や日時の順は実行した順と変わる） */
+async function getImports() {
+  const { rows } = await sql.query('SELECT * FROM "OvertureImport"');
+  return rows;
 }
 
 /** 取り込みが失敗し、前回のデータが残り、理由が記録されることを確かめる */
 async function expectAborted(attempt: () => Promise<unknown>, reason: string | RegExp) {
   const before = await snapshot();
+  const importsBefore = await getImports();
   await expect(attempt()).rejects.toThrow(reason);
   expect(await snapshot()).toEqual(before);
-  expect(await lastImport()).toMatchObject({
-    status: 'FAILED',
-    finishedAt: expect.any(Date),
-    totalCount: null,
-    failureReason: expect.stringMatching(reason),
-  });
+
+  const ids = new Set(importsBefore.map((record) => record.id));
+  expect((await getImports()).filter((record) => !ids.has(record.id))).toEqual([
+    expect.objectContaining({
+      status: 'FAILED',
+      finishedAt: expect.any(Date),
+      totalCount: null,
+      failureReason: typeof reason === 'string' ? expect.stringContaining(reason) : expect.stringMatching(reason),
+    }),
+  ]);
 }
 
 describe('取り出し', () => {
@@ -148,8 +154,7 @@ describe('月次更新', () => {
     expect(await getPlace(2)).toMatchObject({ name: 'テスト食堂 改', searchNames: ['テスト食堂改'], lastSeenRelease: DEC });
     expect(await getPlace(3)).toMatchObject({ lastSeenRelease: DEC, missingSince: null });
     expect(await getPlace(21)).toMatchObject({ lastSeenRelease: DEC, missingSince: null });
-    expect(await lastImport()).toMatchObject({
-      release: DEC,
+    expect((await getImports()).find(({ release }) => release === DEC)).toMatchObject({
       status: 'SUCCEEDED',
       addedCount: 1,
       changedCount: 1,
@@ -278,7 +283,7 @@ describe('版', () => {
 
   it.each(['', 'latest', '2026-12-16', "2026-12-16.0/*'"])('版の形でない %j は、記録も残さず弾く', async (release) => {
     await expect(run(release, places(1, 1))).rejects.toThrow('版は 2026-12-16.0 の形で指定してください');
-    expect(await lastImport()).toBeUndefined();
+    expect(await getImports()).toEqual([]);
   });
 });
 
@@ -313,7 +318,7 @@ describe('途中での失敗', () => {
     await sql.query(`INSERT INTO "OvertureImport" (id, release) VALUES (uuidv7(), $1)`, [NOV]);
     await run(DEC, places(1, 1));
 
-    const { rows } = await sql.query('SELECT release, status, "failureReason" FROM "OvertureImport" ORDER BY id');
+    const { rows } = await sql.query('SELECT release, status, "failureReason" FROM "OvertureImport" ORDER BY release');
     expect(rows).toEqual([
       { release: NOV, status: 'FAILED', failureReason: '途中で止まりました' },
       { release: DEC, status: 'SUCCEEDED', failureReason: null },
