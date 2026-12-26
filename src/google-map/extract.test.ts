@@ -35,6 +35,45 @@ describe('店名', () => {
   });
 });
 
+describe('座標は店名とみなさない', () => {
+  const DMS = encodeURIComponent(`35°39'33.1"N 139°43'27.5"E`);
+  it.each([
+    'https://maps.google.com/?q=35.6592,139.7243',
+    'https://maps.google.com/?q=loc:35.6592,139.7243',
+    'https://www.google.com/maps/search/?api=1&query=-35.6592%2C%20-139.7243',
+    'https://www.google.com/maps/search/35.6592,+139.7243',
+    'https://www.google.com/maps/search/35.6592,%2B139.7243',
+    'https://www.google.com/maps/place/35,139',
+    `https://www.google.com/maps/place/${DMS}/@35.6,139.7,17z`,
+    `https://www.google.com/maps?q=${DMS}`,
+  ])('%s', (url) => {
+    // 座標は、店の位置としても使わない
+    expect(extractPlaceHints(url)).toEqual({ cidOnly: false });
+  });
+
+  it('ほかに店名があれば、それを使う', () => {
+    expect(extractPlaceHints('https://www.google.com/maps/place/35.6,139.7?q=A').name).toBe('A');
+  });
+
+  it.each(['35.6592', '100,200', '1,2,3', '35.6,139.7 A', 'カフェ 35,139'])('座標ではない店名は残す: %s', (name) => {
+    expect(extractPlaceHints(`https://www.google.com/maps?q=${encodeURIComponent(name)}`).name).toBe(name);
+  });
+});
+
+describe('place_id: で始まる値は、店名ではなく place ID とみなす', () => {
+  it.each([
+    ['https://www.google.com/maps/place/?q=place_id:ChIJabc', 'ChIJabc', undefined],
+    ['https://www.google.com/maps/search/?api=1&query=place_id%3AChIJabc', 'ChIJabc', undefined],
+    ['https://www.google.com/maps/search/place_id:ChIJabc', 'ChIJabc', undefined],
+    ['https://www.google.com/maps/place/A?q=place_id:ChIJabc', 'ChIJabc', 'A'],
+    // query_place_id を優先する
+    ['https://www.google.com/maps/search/?query=place_id:ChIJabc&query_place_id=ChIJdef', 'ChIJdef', undefined],
+    ['https://www.google.com/maps?q=place_id:', undefined, undefined],
+  ])('%s', (url, placeId, name) => {
+    expect(extractPlaceHints(url)).toMatchObject({ placeId, name });
+  });
+});
+
 it('店の位置がなければ、地図の表示中心があっても位置なしにする', () => {
   expect(extractPlaceHints('https://www.google.com/maps/place/A/@35.6,139.7,17z').location).toBeUndefined();
   expect(extractPlaceHints('https://www.google.com/maps/search/A/@35.6,139.7,17z').location).toBeUndefined();
@@ -58,7 +97,9 @@ it('エンコードされた data も読む', () => {
 it.each([
   ['https://maps.google.com/?cid=1', true],
   ['https://maps.google.com/maps?cid=1', true],
+  ['https://www.google.com/maps?cid=1&q=35.6,139.7', true],
   ['https://www.google.com/maps?cid=1&q=A', false],
+  ['https://www.google.com/maps?cid=1&q=place_id:ChIJabc', false],
   ['https://www.google.com/maps?cid=1&ftid=0x1:0x2', false],
   ['https://www.google.com/maps?q=A', false],
 ])('cid だけの URL を見分ける: %s', (url, cidOnly) => {

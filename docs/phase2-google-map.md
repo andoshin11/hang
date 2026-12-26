@@ -1,6 +1,6 @@
 # 段階 2（Google Map）仕様書
 
-最終更新: 2026-12-25
+最終更新: 2026-12-26
 
 [PoC ロードマップ](./roadmap.md)の段階 2 で作るものを定める。[段階 1](./phase1-foundation.md) の API とデータモデルを土台にする。
 
@@ -79,10 +79,13 @@ flowchart TD
 | 店名 | `/maps/place/` か `/maps/search/` の次の部分。`+` は空白に直し、地図の表示位置と `data=` は店名とみなさない。なければ `query`、`q` |
 | 店の位置 | `!3d{緯度}!4d{経度}` |
 | 識別子 | `!1s0x{16 進数}:0x{16 進数}`、または `ftid` |
-| place ID | `query_place_id` |
+| place ID | `query_place_id`。なければ、店名の場所にある `place_id:{place ID}` |
 
 - `@緯度,経度` は地図の表示中心で、店の位置とは異なる。`!3d`・`!4d` がないときも使わない。
 - `ftid` は、`q` と組み合わせた共有 URL に付くことがあるとされる。サンプルでは確認できていないため、段階 0 のデータで確かめる。
+- 店名の場所にある値が座標か `place_id:` で始まる値なら、店名とみなさず、次の場所を見る。
+  - 座標は `35.6592,139.7243`、`loc:35.6592,139.7243`、`35°39'33.1"N 139°43'27.5"E` の形とする。座標を検索語にすると、無関係な店舗が候補に出るおそれがある。店の位置としても使わない。
+  - 座標しかない URL は、通信せずに候補を 0 件にし、ユーザーに手入力してもらう。
 - `cid` だけの URL からは何も取り出せないため、通信せずに候補を 0 件にし、ユーザーに手入力してもらう。短縮 URL の展開先が `cid` だけのときも同じ。
 - `query_place_id` は Google の公式ドキュメントにある指定方法。`!` で始まる項目、識別子、`ftid` は公式の説明が見つからず、形式が変わる可能性がある。
 
@@ -122,13 +125,13 @@ flowchart TD
 |---|---|
 | `0x60188b706264af7b:0x5836afbc4b21cb5d` | `ChIJe69kYnCLGGARXcshS7yvNlg` |
 
-この変換は公式に説明されたものではない。計算した place ID と `query_place_id` は、必ず `GET https://places.googleapis.com/v1/places/{placeId}` で照会する。`X-Goog-FieldMask` は `id` だけにし、応答に入っている `id` を使う。`404` のときは、その place ID を捨てる。
+この変換は公式に説明されたものではない。計算した place ID と、URL に書かれた place ID（`query_place_id` か `place_id:` の値）は、必ず `GET https://places.googleapis.com/v1/places/{placeId}` で照会する。`X-Goog-FieldMask` は `id` だけにし、応答に入っている `id` を使う。`404` のときは、その place ID を捨てる。
 
-`query_place_id` はユーザーが送った値なので、place ID として読めないことがある。英数字・`-`・`_` 以外を含む値は照会せずに捨て、照会に `400` が返った値も捨てる。ただし、API キーが無効なときも `400` が返るため、応答の `API_KEY_INVALID` で見分けて `PLACES_AUTH_ERROR` にする。
+URL に書かれた place ID はユーザーが送った値なので、place ID として読めないことがある。英数字・`-`・`_` 以外を含む値は照会せずに捨て、照会に `400` が返った値も捨てる。ただし、API キーが無効なときも `400` が返るため、応答の `API_KEY_INVALID` で見分けて `PLACES_AUTH_ERROR` にする。
 
 ### 5. 候補の決め方
 
-「URL の ID」は、照会に成功した `query_place_id` か、計算した place ID を指す。両方あれば `query_place_id` を優先する。
+「URL の ID」は、照会に成功した、URL に書かれた place ID か、計算した place ID を指す。両方あれば URL に書かれた方を優先する。
 
 | 状況 | 候補 | `confidence` |
 |---|---|---|
