@@ -26,7 +26,8 @@ export function parseSearchRequest(body: unknown): PlaceSearch {
   if (!isObject(body)) throw new ApiError('INVALID_REQUEST');
 
   const query = parseText(body['query'], 'query', MAX_QUERY_LENGTH);
-  const name = query === '' ? null : toSearchName(query) || null;
+  const words = splitWords(query);
+  const name = toSearchName(words.join(' ')) || null;
   const near = parseNear(body['near']);
   const locality = parseText(body['locality'], 'locality', MAX_LOCALITY_LENGTH) || null;
 
@@ -36,18 +37,31 @@ export function parseSearchRequest(body: unknown): PlaceSearch {
   if (!name && !near) {
     throw new ApiError('INVALID_REQUEST', 'query か near を指定してください');
   }
-  return { name, terms: name ? toTerms(query, name) : [], near, locality };
+  return { name, terms: name ? toTerms(words, name) : [], near, locality };
 }
 
 /**
- * 検索語を空白で区切り、語ごとに検索用の形にそろえる。
+ * 検索語を空白で区切る。
+ *
+ * 「゛」「´」などは、そろえると結合文字だけになり、記号として除かれない。
+ * 「&」などと同じに扱うため、文字を含む語がほかにあれば、ここで除く。
+ */
+function splitWords(query: string): string[] {
+  const words = query.split(/\p{White_Space}+/u);
+  const names = words.map((word) => toSearchName(word));
+  if (!names.some((name) => /[^\p{M}\p{P}\p{S}]/u.test(name))) return words;
+  return words.filter((_, i) => !/^\p{M}+$/u.test(names[i]!));
+}
+
+/**
+ * 語ごとに検索用の形にそろえる。
  *
  * 検索語全体をつなげた name に含まれる語だけを使う。こうすると、name が店名に続けて現れる店舗は、必ずすべての語を含む。
  * 記号だけの語（「bar & 食堂」の「&」）は、ほかの語があれば name から除かれているので、ここで外れる。
  * ほかの語に含まれる語（同じ語の繰り返しを含む）は、条件が重なるだけなので除く。
  */
-function toTerms(query: string, name: string): string[] {
-  const terms = [...new Set(query.split(/\p{White_Space}+/u).map(toSearchName))]
+function toTerms(words: readonly string[], name: string): string[] {
+  const terms = [...new Set(words.map((word) => toSearchName(word)))]
     .filter((term) => term !== '' && name.includes(term))
     // 長い語ほど一致する店舗が少ないので、先に調べる
     .sort((a, b) => b.length - a.length);

@@ -202,6 +202,7 @@ describe('空白で区切った語の検索', () => {
     ['同じ語の繰り返し', '風 架空町 風'],
     ['ほかの語に含まれる語', '風 架空町 架空'],
     ['記号だけの語', '風 & 架空町 ★'],
+    ['そろえると結合文字だけになる語', '風 ゛ 架空町 ´ ﾞ'],
     ['見えない文字だけの語', '風 \u200b 架空町'],
     ['語の中の記号と、大文字・全角', '「風」 ＢＡＲ・架空町'],
     ['空白なしでつなげる', '架空町風'],
@@ -280,6 +281,39 @@ describe('空白で区切った語の検索', () => {
 
     expect((await found({ query: '風 架空町', near: near() })).map((place) => place.id)).toEqual([id(2)]);
     expect((await found({ query: '風 本店', near: near() })).map((place) => place.id)).toEqual([id(3)]);
+  });
+
+  it('つなげた検索語が続けて現れる店舗を、語をすべて含むだけの店舗にまとめない', async () => {
+    // 同じ店名で近くにある。完全一致の 1 より、語をすべて含むだけの 2 のほうが confidence が高い
+    await insert(1, { name: '東の風', aliases: ['架空町 風'], confidence: 0.1 });
+    await insert(2, { name: '東の風', aliases: ['架空町'], north: 10, confidence: 0.9 });
+    // 1 が 2 にまとめられると、順位が下がって 20 件に入らなくなる
+    await insertAll(
+      Array.from({ length: 25 }, (_, i): [number, Place] => [i + 10, { name: `風${i} 架空町`, north: 200 + i * 20, confidence: 0.95 }]),
+    );
+
+    for (const body of [{ query: '架空町 風' }, { query: '架空町 風', near: near() }]) {
+      const ids = (await found(body)).map((place) => place.id);
+      expect(ids).toHaveLength(20);
+      expect(ids[0]).toBe(id(1));
+      expect(ids).not.toContain(id(2));
+    }
+  });
+
+  it('つなげた検索語が続けて現れる店舗どうしは、順位が違っても confidence が高いほうにまとめる', async () => {
+    await insert(1, { name: '東の風', aliases: ['架空町 風'], confidence: 0.1 });
+    await insert(2, { name: '東の風', aliases: ['元祖 架空町 風'], north: 10, confidence: 0.9 });
+
+    for (const query of ['架空町 風', '架空町風']) {
+      expect((await found({ query })).map((place) => place.id)).toEqual([id(2)]);
+    }
+  });
+
+  it('文字を含む語がなければ、結合文字だけの語でも探す', async () => {
+    await insert(1, { name: '゛' });
+    await insert(2, { name: '架空町 風' });
+
+    expect(await names({ query: '゛ ゛' })).toEqual(['゛']);
   });
 
   it.each(['%', '_', '\\'])('語の中の %s をワイルドカードとして扱わない', async (symbol) => {
