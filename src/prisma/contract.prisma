@@ -26,6 +26,12 @@ enum CandidateSource {
   BOTH
 }
 
+enum OvertureImportStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
 /// 確定した店舗
 model Restaurant {
   id                 Uuid               @id @onCreate(uuid(7))
@@ -84,4 +90,50 @@ model RestaurantLink {
 
   @@id([restaurantId, sourceLinkId])
   @@index([sourceLinkId])
+}
+
+/// 検索用の店舗一覧。Overture Maps の写しで、取り込みコマンドだけが書き込む
+model OverturePlace {
+  /// Overture の ID
+  id              Uuid     @id
+  name            String
+  /// 検索用にそろえた店名。英語と日本語の別名を含む
+  searchNames     String[]
+  /// 市区町村より後の部分。市区町村を含むこともある
+  address         String?
+  locality        String?
+  postcode        String?
+  latitude        Float
+  longitude       Float
+  /// Overture の分類（taxonomy.primary）
+  category        String?
+  confidence      Float?
+  operatingStatus String?
+  /// 提供元の名前
+  sources         String[]
+  /// この ID を最後に確認した版
+  lastSeenRelease String
+  /// この ID がなくなった版。空なら今の版にある
+  missingSince    String?
+
+  @@index([latitude, longitude])
+  @@index([locality])
+}
+
+/// Overture Maps の取り込みの記録
+model OvertureImport {
+  id            Uuid                 @id @onCreate(uuid(7))
+  release       String
+  status        OvertureImportStatus @default(RUNNING)
+  startedAt     DateTime             @default(now())
+  finishedAt    DateTime?
+  /// 新しい ID と、なくなった後に戻った ID の件数
+  addedCount    Int?
+  /// 内容が変わった件数
+  changedCount  Int?
+  /// この版でなくなった件数
+  missingCount  Int?
+  /// この版にある件数
+  totalCount    Int?
+  failureReason String?
 }

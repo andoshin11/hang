@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'14f404cee0499bd66310116c78813c7fee0fbe5cbddee36d41d776a88b28d98d'>;
+  StorageHashBase<'cef229f0d5abe6e3bb965411b0e15556a6d01b50f25639be9c35d3bd1a826c48'>;
 export type ExecutionHash =
-  ExecutionHashBase<'704f8927aa20deb5dbbec946af58f302f6f2b5536ee6a2a443b51cea4d720a5f'>;
+  ExecutionHashBase<'78c3c46e3eaf14e7f1c8d8046fb22b711cbb938f0684577e0193d16cabecbfd6'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -299,6 +299,12 @@ type FieldTypeOverrides = {
           readonly input: 'URL_ID' | 'SEARCH' | 'BOTH';
         };
       };
+      readonly OvertureImport: {
+        readonly status: {
+          readonly output: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+          readonly input: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+        };
+      };
       readonly SourceLink: {
         readonly provider: {
           readonly output: 'GOOGLE_MAP' | 'X' | 'INSTAGRAM';
@@ -334,6 +340,12 @@ type ColumnTypeOverrides = {
       readonly source: {
         readonly output: 'URL_ID' | 'SEARCH' | 'BOTH';
         readonly input: 'URL_ID' | 'SEARCH' | 'BOTH';
+      };
+    };
+    readonly OvertureImport: {
+      readonly status: {
+        readonly output: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+        readonly input: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
       };
     };
     readonly SourceLink: {
@@ -374,6 +386,36 @@ export namespace Models {
     sourceLink: public_SourceLink;
     readonly [RelationKeys]?: 'sourceLink';
   };
+  export type public_OvertureImport = {
+    addedCount: FieldOutputTypes['public']['OvertureImport']['addedCount'];
+    changedCount: FieldOutputTypes['public']['OvertureImport']['changedCount'];
+    failureReason: FieldOutputTypes['public']['OvertureImport']['failureReason'];
+    finishedAt: FieldOutputTypes['public']['OvertureImport']['finishedAt'];
+    id: FieldOutputTypes['public']['OvertureImport']['id'];
+    missingCount: FieldOutputTypes['public']['OvertureImport']['missingCount'];
+    release: FieldOutputTypes['public']['OvertureImport']['release'];
+    startedAt: FieldOutputTypes['public']['OvertureImport']['startedAt'];
+    status: FieldOutputTypes['public']['OvertureImport']['status'];
+    totalCount: FieldOutputTypes['public']['OvertureImport']['totalCount'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_OverturePlace = {
+    address: FieldOutputTypes['public']['OverturePlace']['address'];
+    category: FieldOutputTypes['public']['OverturePlace']['category'];
+    confidence: FieldOutputTypes['public']['OverturePlace']['confidence'];
+    id: FieldOutputTypes['public']['OverturePlace']['id'];
+    lastSeenRelease: FieldOutputTypes['public']['OverturePlace']['lastSeenRelease'];
+    latitude: FieldOutputTypes['public']['OverturePlace']['latitude'];
+    locality: FieldOutputTypes['public']['OverturePlace']['locality'];
+    longitude: FieldOutputTypes['public']['OverturePlace']['longitude'];
+    missingSince: FieldOutputTypes['public']['OverturePlace']['missingSince'];
+    name: FieldOutputTypes['public']['OverturePlace']['name'];
+    operatingStatus: FieldOutputTypes['public']['OverturePlace']['operatingStatus'];
+    postcode: FieldOutputTypes['public']['OverturePlace']['postcode'];
+    searchNames: FieldOutputTypes['public']['OverturePlace']['searchNames'];
+    sources: FieldOutputTypes['public']['OverturePlace']['sources'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Restaurant = {
     address: FieldOutputTypes['public']['Restaurant']['address'];
     createdAt: FieldOutputTypes['public']['Restaurant']['createdAt'];
@@ -412,6 +454,8 @@ export namespace Models {
 export declare const models: {
   public: {
     LinkCandidate: Models.public_LinkCandidate;
+    OvertureImport: Models.public_OvertureImport;
+    OverturePlace: Models.public_OverturePlace;
     Restaurant: Models.public_Restaurant;
     RestaurantLink: Models.public_RestaurantLink;
     SourceLink: Models.public_SourceLink;
@@ -501,6 +545,186 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly OvertureImport: {
+              columns: {
+                readonly addedCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly changedCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly failureReason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly finishedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly missingCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly release: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly startedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'RUNNING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly totalCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly OverturePlace: {
+              columns: {
+                readonly address: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly confidence: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lastSeenRelease: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly latitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly locality: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly longitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly missingSince: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly operatingStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly postcode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly searchNames: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: { readonly elementNullable: false };
+                };
+                readonly sources: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: { readonly elementNullable: false };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'OverturePlace_latitude_longitude_idx_cf6c2b2c';
+                  readonly prefix: 'OverturePlace_latitude_longitude_idx';
+                  readonly columns: readonly ['latitude', 'longitude'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'OverturePlace_locality_idx_6d48c18b';
+                  readonly prefix: 'OverturePlace_locality_idx';
+                  readonly columns: readonly ['locality'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
             };
             readonly Restaurant: {
               columns: {
@@ -706,6 +930,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['PENDING', 'NEEDS_CONFIRMATION', 'CONFIRMED', 'FAILED'];
             };
+            readonly OvertureImportStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['RUNNING', 'SUCCEEDED', 'FAILED'];
+            };
           };
         };
       };
@@ -720,6 +948,14 @@ type ContractBase = Omit<
     readonly LinkCandidate: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'LinkCandidate';
+    };
+    readonly OvertureImport: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OvertureImport';
+    };
+    readonly OverturePlace: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OverturePlace';
     };
     readonly Restaurant: {
       readonly namespace: 'public' & NamespaceId;
@@ -793,6 +1029,158 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly source: { readonly column: 'source' };
                 readonly sourceLinkId: { readonly column: 'sourceLinkId' };
+              };
+            };
+          };
+          readonly OvertureImport: {
+            readonly fields: {
+              readonly addedCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly changedCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly failureReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly finishedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly missingCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly release: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly startedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly totalCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'OvertureImport';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly addedCount: { readonly column: 'addedCount' };
+                readonly changedCount: { readonly column: 'changedCount' };
+                readonly failureReason: { readonly column: 'failureReason' };
+                readonly finishedAt: { readonly column: 'finishedAt' };
+                readonly id: { readonly column: 'id' };
+                readonly missingCount: { readonly column: 'missingCount' };
+                readonly release: { readonly column: 'release' };
+                readonly startedAt: { readonly column: 'startedAt' };
+                readonly status: { readonly column: 'status' };
+                readonly totalCount: { readonly column: 'totalCount' };
+              };
+            };
+          };
+          readonly OverturePlace: {
+            readonly fields: {
+              readonly address: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly category: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly confidence: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly lastSeenRelease: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly latitude: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly locality: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly longitude: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly missingSince: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly operatingStatus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly postcode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly searchNames: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
+              };
+              readonly sources: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'OverturePlace';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly address: { readonly column: 'address' };
+                readonly category: { readonly column: 'category' };
+                readonly confidence: { readonly column: 'confidence' };
+                readonly id: { readonly column: 'id' };
+                readonly lastSeenRelease: { readonly column: 'lastSeenRelease' };
+                readonly latitude: { readonly column: 'latitude' };
+                readonly locality: { readonly column: 'locality' };
+                readonly longitude: { readonly column: 'longitude' };
+                readonly missingSince: { readonly column: 'missingSince' };
+                readonly name: { readonly column: 'name' };
+                readonly operatingStatus: { readonly column: 'operatingStatus' };
+                readonly postcode: { readonly column: 'postcode' };
+                readonly searchNames: { readonly column: 'searchNames' };
+                readonly sources: { readonly column: 'sources' };
               };
             };
           };
@@ -1039,6 +1427,14 @@ type ContractBase = Omit<
               { readonly name: 'FAILED'; readonly value: 'FAILED' },
             ];
           };
+          readonly OvertureImportStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'RUNNING'; readonly value: 'RUNNING' },
+              { readonly name: 'SUCCEEDED'; readonly value: 'SUCCEEDED' },
+              { readonly name: 'FAILED'; readonly value: 'FAILED' },
+            ];
+          };
         };
         readonly enumMemberTypes?: {
           readonly CandidateSource: readonly [
@@ -1055,6 +1451,11 @@ type ContractBase = Omit<
             { readonly name: 'PENDING'; readonly value: 'PENDING' },
             { readonly name: 'NEEDS_CONFIRMATION'; readonly value: 'NEEDS_CONFIRMATION' },
             { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+            { readonly name: 'FAILED'; readonly value: 'FAILED' },
+          ];
+          readonly OvertureImportStatus: readonly [
+            { readonly name: 'RUNNING'; readonly value: 'RUNNING' },
+            { readonly name: 'SUCCEEDED'; readonly value: 'SUCCEEDED' },
             { readonly name: 'FAILED'; readonly value: 'FAILED' },
           ];
         };
@@ -1095,6 +1496,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'LinkCandidate';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'OvertureImport';
             readonly field: 'id';
             readonly namespace: 'public';
           };
