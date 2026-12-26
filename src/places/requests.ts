@@ -15,6 +15,8 @@ export interface Near {
 export interface PlaceSearch {
   /** 検索用の形にそろえた検索語。省略したときと、そろえると空になるときは null */
   name: string | null;
+  /** 店名か別名のどれかに、それぞれ含まれていてほしい語。name があれば 1 つ以上で、どれも name の一部 */
+  terms: string[];
   near: Near | null;
   locality: string | null;
 }
@@ -34,7 +36,23 @@ export function parseSearchRequest(body: unknown): PlaceSearch {
   if (!name && !near) {
     throw new ApiError('INVALID_REQUEST', 'query か near を指定してください');
   }
-  return { name, near, locality };
+  return { name, terms: name ? toTerms(query, name) : [], near, locality };
+}
+
+/**
+ * 検索語を空白で区切り、語ごとに検索用の形にそろえる。
+ *
+ * 検索語全体をつなげた name に含まれる語だけを使う。こうすると、name が店名に続けて現れる店舗は、必ずすべての語を含む。
+ * 記号だけの語（「bar & 食堂」の「&」）は、ほかの語があれば name から除かれているので、ここで外れる。
+ * ほかの語に含まれる語（同じ語の繰り返しを含む）は、条件が重なるだけなので除く。
+ */
+function toTerms(query: string, name: string): string[] {
+  const terms = [...new Set(query.split(/\p{White_Space}+/u).map(toSearchName))]
+    .filter((term) => term !== '' && name.includes(term))
+    // 長い語ほど一致する店舗が少ないので、先に調べる
+    .sort((a, b) => b.length - a.length);
+  const distinct = terms.filter((term, i) => !terms.slice(0, i).some((longer) => longer.includes(term)));
+  return distinct.length > 0 ? distinct : [name];
 }
 
 function parseNear(value: unknown): Near | null {

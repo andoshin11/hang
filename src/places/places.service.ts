@@ -76,26 +76,31 @@ export class PlacesService {
    */
   private async query(search: PlaceSearch, window: number, ring?: number) {
     const { raw } = this.prisma.db;
-    const { name, near, locality } = search;
-    const joined = raw.sql`(${text(SEPARATOR)}::text || array_to_string(p."searchNames", ${text(SEPARATOR)}::text) || ${text(SEPARATOR)}::text)`.returns(
-      'pg/text@1',
-    );
+    const { name, terms, near, locality } = search;
+    const joined = joinedNames(raw);
 
     const distance = near ? distanceFrom(raw, near) : raw.sql`NULL::float8`.returns('pg/float8@1');
     // 店舗の一覧と、まとめる相手の店舗の両方に使う条件
     const filter = raw.sql`(p."missingSince" IS NULL
       AND p."operatingStatus" IS DISTINCT FROM 'permanently_closed'
-      AND ${name ? raw.sql`strpos(${joined}, ${text(name)}::text) > 0`.returns('pg/bool@1') : TRUE(raw)}
+      AND ${name ? containsTerms(raw, joined, terms) : TRUE(raw)}
       AND ${locality ? raw.sql`p.locality = ${text(locality)}::text`.returns('pg/bool@1') : TRUE(raw)}
       AND ${near ? raw.sql`${distance} <= ${float(near.radiusMeters)}::float8`.returns('pg/bool@1') : TRUE(raw)})`.returns(
       'pg/bool@1',
     );
-    // 店名と別名のうち、最もよく一致したもので決める。完全一致、前方一致、部分一致の順
+    // 検索語全体をつなげた name で、店名と別名のうち最もよく一致したもので決める。完全一致、前方一致、部分一致の順。
+    // その後に、すべての語を含むだけの店舗を置く
+    // 語が name そのものなら、条件に合う店舗は必ず name を含むので、調べ直さない
+    const containsName =
+      name && terms[0] !== name
+        ? raw.sql`strpos(${joined}, ${text(name)}::text) > 0`.returns('pg/bool@1')
+        : TRUE(raw);
     const rank = name
       ? raw.sql`CASE
           WHEN strpos(${joined}, ${text(SEPARATOR + name + SEPARATOR)}::text) > 0 THEN 0
           WHEN strpos(${joined}, ${text(SEPARATOR + name)}::text) > 0 THEN 1
-          ELSE 2 END`.returns('pg/int4@1')
+          WHEN ${containsName} THEN 2
+          ELSE 3 END`.returns('pg/int4@1')
       : raw.sql`0`.returns('pg/int4@1');
 
     const latitudeSpan = DUPLICATE_METERS / METERS_PER_DEGREE;
@@ -161,6 +166,25 @@ type Raw = PrismaService['db']['raw'];
 
 function TRUE(raw: Raw) {
   return raw.sql`true`.returns('pg/bool@1');
+}
+
+/** p の店名と別名を、前後と間に区切りを入れてつなげる */
+function joinedNames(raw: Raw) {
+  return raw.sql`(${text(SEPARATOR)}::text || array_to_string(p."searchNames", ${text(SEPARATOR)}::text) || ${text(SEPARATOR)}::text)`.returns(
+    'pg/text@1',
+  );
+}
+
+/**
+ * joined が、すべての語を含むか。語ごとに別の別名と一致してもよい。
+ * 語は 1 つの値にまとめて渡す。語が増えても SQL は大きくならず、店名をつなげる計算も店舗ごとに 1 回で済む
+ */
+function containsTerms(raw: Raw, joined: ReturnType<typeof joinedNames>, terms: readonly string[]) {
+  // % _ \ は、ワイルドカードではなくその文字として比べる
+  const patterns = terms.map((term) => `%${term.replace(/[\\%_]/g, '\\$&')}%`).join(SEPARATOR);
+  return raw.sql`${joined} LIKE ALL (string_to_array(${text(patterns)}::text, ${text(SEPARATOR)}::text))`.returns(
+    'pg/bool@1',
+  );
 }
 
 /** p の店舗から、指定した地点までの距離（m） */
