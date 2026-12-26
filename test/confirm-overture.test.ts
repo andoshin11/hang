@@ -432,14 +432,14 @@ describe('GET /links/:id', () => {
     expect(google.requests).toEqual([]);
   });
 
-  it('店名がない店舗と候補は、今までどおり Google から取得する', async () => {
+  it('確認後は、店名がない店舗だけを Google から取得する', async () => {
     google.displays = { 'place-1': json(DISPLAY), 'place-2': json(DISPLAY) };
     const { id, candidateIds } = await link('place-1', 'place-2');
     await confirm(id, [overture(O1, { candidateId: candidateIds[0] }), candidate(candidateIds[1]!)]).expect(200);
 
     const { body } = await getLink(id).expect(200);
     const place = expect.objectContaining({ name: 'グーグル食堂' });
-    expect(body.candidates).toMatchObject([{ place }, { place }]);
+    expect(body.candidates).toMatchObject([{ place: null }, { place: null }]);
     expect(body.restaurants).toHaveLength(2);
     expect(body.restaurants).toEqual(
       expect.arrayContaining([
@@ -447,7 +447,7 @@ describe('GET /links/:id', () => {
         expect.objectContaining({ googlePlaceId: 'place-2', place }),
       ]),
     );
-    expect(google.requests).toHaveLength(2);
+    expect(google.requests.map(({ url }) => url.pathname)).toEqual(['/v1/places/place-2']);
   });
 
   it('Google の値と、URL から取り出した店名・位置が、DB とログに残らない', async () => {

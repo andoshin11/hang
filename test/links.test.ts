@@ -490,11 +490,11 @@ describe('Google Map の解析', () => {
     ]);
     expect(confirmed.candidates[0]).not.toHaveProperty('place');
 
-    // 候補と店舗が同じ place ID なら、取得は 1 回にまとめる
+    // 確認後は、候補と店舗が同じ place ID でも、店舗の分だけ取得する
     google.requests = [];
     const { body: saved } = await getLink(body.id).expect(200);
-    expect(saved.candidates[0].place).toEqual(PLACE);
-    expect(saved.restaurants[0].place).toEqual(PLACE);
+    expect(saved.candidates).toEqual([{ ...body.candidates[0], place: null }]);
+    expect(saved.restaurants).toEqual([{ ...confirmed.restaurants[0], place: PLACE }]);
     expect(google.requests).toHaveLength(1);
   });
 
@@ -514,6 +514,39 @@ describe('Google Map の解析', () => {
     const { body: link } = await register(NAME_ONLY).expect(201);
     const { body } = await getLink(link.id).expect(200);
     expect(body.candidates).toMatchObject([{ place: null }, { place: PLACE }, { place: null }]);
+  });
+
+  it('候補の店名は確認前だけ取得し、確認後は選ばなかった候補も含めて取得しない', async () => {
+    google.search = found('a', 'b', 'c');
+    google.displays = { a: json(DISPLAY), b: json(DISPLAY), c: json(DISPLAY) };
+    const { body: link } = await register(NAME_ONLY).expect(201);
+    const candidates = link.candidates as { id: string }[];
+    expect(candidates).toHaveLength(3);
+
+    google.requests = [];
+    const { body: before } = await getLink(link.id).expect(200);
+    expect(before.candidates).toEqual(candidates.map((item) => ({ ...item, place: PLACE })));
+    expect(google.requests).toHaveLength(3);
+
+    // 店名がない店舗の分だけ取得する
+    await confirm(link.id, [candidate(candidates[1]!.id)]).expect(200);
+    google.requests = [];
+    const { body: after } = await getLink(link.id).expect(200);
+    expect(after.candidates).toEqual(candidates.map((item) => ({ ...item, place: null })));
+    expect(after.restaurants).toMatchObject([{ googlePlaceId: 'b', name: null, place: PLACE }]);
+    expect(google.requests.map(({ url }) => url.pathname)).toEqual(['/v1/places/b']);
+  });
+
+  it('手入力で確認したリンクでは、候補があっても通信しない', async () => {
+    google.search = found('a', 'b');
+    const { body: link } = await register(NAME_ONLY).expect(201);
+    await confirm(link.id, [manual('A')]).expect(200);
+
+    google.requests = [];
+    const { body } = await getLink(link.id).expect(200);
+    expect(body.candidates).toMatchObject([{ place: null }, { place: null }]);
+    expect(body.restaurants).toMatchObject([{ name: 'A', place: null }]);
+    expect(google.requests).toEqual([]);
   });
 
   it('同じ店舗を指す別々のリンクを確認しても、店舗は 1 件になる', async () => {
@@ -639,7 +672,7 @@ describe('Google Map の解析', () => {
     google.displays[PLACE_ID] = () => new Response(JSON.stringify(DISPLAY).slice(1));
     const { body: failure } = await register('https://maps.app.goo.gl/failed').expect(201);
     expect(failure).toMatchObject({ status: 'FAILED', failureReason: 'UPSTREAM_ERROR' });
-    expect((await getLink(body.id).expect(200)).body.candidates[0].place).toBeNull();
+    expect((await getLink(body.id).expect(200)).body.restaurants[0].place).toBeNull();
 
     let saved = '';
     for (const table of ['SourceLink', 'LinkCandidate', 'Restaurant', 'RestaurantLink']) {
