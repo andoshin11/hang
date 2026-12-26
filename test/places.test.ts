@@ -190,6 +190,120 @@ describe('店名の検索', () => {
   });
 });
 
+describe('空白で区切った語の検索', () => {
+  const NAME = 'Bar 架空町 風  東通り';
+
+  it.each([
+    ['店名と同じ語順', 'bar 架空町 風'],
+    ['語順が違う', '風 架空町'],
+    ['途中の語を省く', 'Bar 風'],
+    ['全角の空白', '風　架空町'],
+    ['連続する空白、タブ、改行', '  風 　\t 架空町\n東通り '],
+    ['同じ語の繰り返し', '風 架空町 風'],
+    ['ほかの語に含まれる語', '風 架空町 架空'],
+    ['記号だけの語', '風 & 架空町 ★'],
+    ['見えない文字だけの語', '風 \u200b 架空町'],
+    ['語の中の記号と、大文字・全角', '「風」 ＢＡＲ・架空町'],
+    ['空白なしでつなげる', '架空町風'],
+  ])('すべての語を含む店舗を返す: %s', async (_, query) => {
+    await insert(1, { name: NAME });
+    await insert(2, { name: '別の店' });
+
+    expect(await names({ query })).toEqual([NAME]);
+  });
+
+  it('一部の語だけを含む店舗は返さない', async () => {
+    await insert(1, { name: 'Bar 架空町' });
+    await insert(2, { name: '風 東通り' });
+    await insert(3, { name: '架空町 風' });
+
+    expect(await names({ query: '風 架空町' })).toEqual(['架空町 風']);
+    expect(await names({ query: '風 架空町 見つからない' })).toEqual([]);
+  });
+
+  it('空白のない検索語は、続けて現れる店舗だけを返す', async () => {
+    await insert(1, { name: NAME });
+
+    expect(await names({ query: 'Bar風' })).toEqual([]);
+  });
+
+  it('語ごとに別の別名と一致してよいが、1 つの語は別名の境目をまたがない', async () => {
+    await insert(1, { name: '架空町 風', aliases: ['Kaze Bar', '東通り'] });
+
+    expect(await names({ query: 'kaze 架空町' })).toEqual(['架空町 風']);
+    // 「風kaze」「bar東」は、つなげた別名の境目をまたぐ
+    expect(await names({ query: '架空町 風kaze' })).toEqual([]);
+    expect(await names({ query: 'bar東 架空町' })).toEqual([]);
+  });
+
+  it('つなげた検索語の完全一致、前方一致、部分一致の後に、語をすべて含むだけの店舗を並べる', async () => {
+    await insert(1, { name: '風 架空町', confidence: 0.9 });
+    await insert(2, { name: '元祖 架空町 風', confidence: 0.8 });
+    await insert(3, { name: '架空町 風 本店', confidence: 0.7 });
+    await insert(4, { name: '架空町 風', confidence: 0.1 });
+    await insert(5, { name: '架空町 北の風', confidence: 0.95 });
+
+    expect(await names({ query: '架空町 風' })).toEqual([
+      '架空町 風',
+      '架空町 風 本店',
+      '元祖 架空町 風',
+      '架空町 北の風',
+      '風 架空町',
+    ]);
+  });
+
+  it('語をすべて含むだけの店舗どうしは、near があれば近い順、なければ confidence、id の順に並べる', async () => {
+    await insert(3, { name: '風 南 架空町', north: 100, confidence: 0.5 });
+    await insert(2, { name: '風 北 架空町', north: 300, confidence: 0.5 });
+    await insert(1, { name: '風 西 架空町', north: 200, confidence: 0.9 });
+    await insert(4, { name: '風 東 架空町', north: 1_500 });
+
+    const ids = async (body: unknown) => (await found(body)).map((place) => place.id);
+    expect(await ids({ query: '架空町 風', near: near() })).toEqual([id(3), id(1), id(2)]);
+    expect(await ids({ query: '架空町 風' })).toEqual([id(1), id(2), id(3), id(4)]);
+  });
+
+  it('locality と組み合わせる', async () => {
+    await insert(1, { name: NAME, locality: '架空区' });
+    await insert(2, { name: NAME, locality: '別の区', north: 300 });
+
+    const places = await found({ query: '風 架空町', locality: '架空区' });
+    expect(places.map((place) => place.id)).toEqual([id(1)]);
+  });
+
+  it('同じ店名の店舗は 1 件にまとめる。まとめる相手は、すべての語を含む店舗に限る', async () => {
+    await insert(1, { name: '架空町 風', confidence: 0.5 });
+    await insert(2, { name: '架空町・風', north: 30, confidence: 0.9 });
+    // 店名は同じでも、別名の「本店」を持つのは 3 だけなので、「風 本店」では 4 にまとめない
+    await insert(3, { name: '東の風', aliases: ['本店'], north: 500, confidence: 0.1 });
+    await insert(4, { name: '東の風', north: 510, confidence: 0.9 });
+
+    expect((await found({ query: '風 架空町', near: near() })).map((place) => place.id)).toEqual([id(2)]);
+    expect((await found({ query: '風 本店', near: near() })).map((place) => place.id)).toEqual([id(3)]);
+  });
+
+  it.each(['%', '_', '\\'])('語の中の %s をワイルドカードとして扱わない', async (symbol) => {
+    // 記号は、記号だけの店名にしか残らない
+    await insert(1, { name: `${symbol}☆` });
+    await insert(2, { name: '★☆' });
+    await insert(3, { name: '架空町 風' });
+
+    expect(await names({ query: `☆ ${symbol}` })).toEqual([`${symbol}☆`]);
+    // ほかの語があれば、記号だけの語は無視する
+    expect(await names({ query: `風 ${symbol} 架空町` })).toEqual(['架空町 風']);
+    expect(await names({ query: `風${symbol} 架${symbol}町` })).toEqual([]);
+  });
+
+  it('語が多くても、すべての語で絞る', async () => {
+    const letters = Array.from({ length: 50 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+    await insert(1, { name: letters.join('') });
+    await insert(2, { name: letters.slice(1).join('') });
+
+    const places = await found({ query: letters.toReversed().join(' ') });
+    expect(places.map((place) => place.id)).toEqual([id(1)]);
+  });
+});
+
 describe('近くの検索', () => {
   it('同じ順位では近い順に並べ、距離を m で返す', async () => {
     await insert(1, { name: 'テスト食堂 遠い店', north: 800, confidence: 0.9 });
@@ -393,6 +507,7 @@ describe('守ること', () => {
     const responses = [
       await search({ query: QUERY }).expect(200),
       await search({ query: QUERY, near: POSITION }).expect(200),
+      await search({ query: `${QUERY} 語`, near: POSITION }).expect(200),
       await search({ query: QUERY, near: { ...POSITION, radiusMeters: 99_999 } }).expect(400),
       await search({ query: QUERY.repeat(20), near: POSITION }).expect(400),
       await search({ query: QUERY, near: POSITION, locality: QUERY }).expect(400),
@@ -410,7 +525,7 @@ describe('守ること', () => {
 
     const logged = logs.join('\n');
     expect(logged).toContain('SQLSTATE 22P02');
-    const errors = responses.slice(2).map((response) => JSON.stringify(response.body)).join('\n');
+    const errors = responses.slice(3).map((response) => JSON.stringify(response.body)).join('\n');
     for (const secret of secrets) {
       expect(logged).not.toContain(secret);
       expect(errors).not.toContain(secret);

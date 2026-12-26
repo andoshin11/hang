@@ -95,6 +95,7 @@ curl http://localhost:3000/places/search -H 'Content-Type: application/json' \
   -d '{"query":"テスト食堂","locality":"渋谷区"}'
 ```
 
+- `query` を空白で区切ると、すべての語を含む店舗を、語順を問わずに探します。
 - 20 件まで返します。並び順や、同じ店名の店舗をまとめる規則は[仕様書](docs/overture-places.md#検索post-placessearch)にあります。
 - 利用者の位置が URL やアクセスログに残らないよう、`POST` で送ります。検索語と位置はログに出しません。
 
