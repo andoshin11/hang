@@ -6,6 +6,7 @@ Instagram・Google Map・X のリンクからレストランを特定し、ユ�
 - [段階 1（土台）の仕様書](docs/phase1-foundation.md)
 - [段階 2（Google Map）の仕様書](docs/phase2-google-map.md)
 - [店舗データ（Overture Maps）の仕様書](docs/overture-places.md)
+- [段階 4（Instagram）の仕様書](docs/phase4-instagram.md)
 
 いまは段階 2 で、Google Map のリンクから店舗の候補を出し、確認した店舗を保存できます。X と Instagram は、URL の判別・登録ができます。どのリンクでも、取り込んだ店舗データから選んだ店舗と、手入力した店舗を保存できます。
 

@@ -152,7 +152,7 @@ stateDiagram-v2
 - `/reels/audio/{id}` は投稿ではなく音源のページなので、受け付けない。
 - X と Instagram の URL は、末尾に `/photo/1` などが付いていても受け付ける。
 - 同じ店舗を指す Google Map の URL が別々の形で届くことがある。段階 1 では別のリンクとして扱い、段階 2 で place ID により店舗を 1 つにまとめる。
-- Instagram のリールを `/p/{code}` でも開けることは推測で、段階 4 で確かめる。
+- 公式の埋め込み API では、同じ動画の投稿を `/p/{code}` と `/reel/{code}` のどちらでも呼べた。リールとして投稿されたものは、[段階 4](./phase4-instagram.md) の評価で確かめる。
 
 ## Prisma スキーマ案
 
