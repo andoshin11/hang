@@ -73,13 +73,32 @@ npm run overture:import -- 2026-12-16.0
 - 件数の差が正しいと確かめたときと、前回より古い版に戻すときは、`--force` を付けます。
 - 結果と失敗の理由は `OvertureImport` テーブルに残ります。
 
+取り込んだ店舗は、`POST /places/search` で検索できます。Google には問い合わせません。
+
+```bash
+# 店名で検索する（全国）
+curl http://localhost:3000/places/search -H 'Content-Type: application/json' \
+  -d '{"query":"テスト食堂"}'
+
+# 地点の近くを、検索語なしで近い順に出す
+curl http://localhost:3000/places/search -H 'Content-Type: application/json' \
+  -d '{"near":{"latitude":35.0,"longitude":135.0,"radiusMeters":1000}}'
+
+# 市区町村名で絞る
+curl http://localhost:3000/places/search -H 'Content-Type: application/json' \
+  -d '{"query":"テスト食堂","locality":"渋谷区"}'
+```
+
+- 20 件まで返します。並び順や、同じ店名の店舗をまとめる規則は[仕様書](docs/overture-places.md#検索post-placessearch)にあります。
+- 利用者の位置が URL やアクセスログに残らないよう、`POST` で送ります。検索語と位置はログに出しません。
+
 ## テスト
 
 ```bash
 npm run db:up
 npm test            # すべて
 npm run test:unit   # URL の正規化、Google Map の解析、評価、店名の正規化（Postgres は不要）
-npm run test:api    # Postgres を使う API と取り込みのテストだけ
+npm run test:api    # Postgres を使う API・取り込み・店舗検索のテストだけ
 ```
 
 Postgres を使うテストは、`TEST_DATABASE_URL` の DB を毎回作り直してから、コミットされているマイグレーションを適用します。開発用の DB には触りません。
