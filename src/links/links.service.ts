@@ -58,26 +58,19 @@ export class LinksService {
     const link = UUID.test(id) ? await findLink(this.prisma.db, { id }) : null;
     if (!link) throw new ApiError('LINK_NOT_FOUND');
 
-    // 店名を自社の DB に持つ店舗は、Google に問い合わせずに表示する
-    const needsPlace = ({ name }: LinkResponse['restaurants'][number]) => name === null;
-    // 確認後は候補と店舗が同じ place ID を持つ。取得は回数で課金されるため、1 回にまとめる
-    const placeIds = new Set(
-      [...link.candidates, ...link.restaurants.filter(needsPlace)].map((item) => item.googlePlaceId),
-    );
-    const places = new Map(
-      await Promise.all(
-        [...placeIds].map(async (placeId) => [placeId, placeId && (await this.googleMap.getPlace(placeId))] as const),
-      ),
-    );
-    const withPlace = <T extends { googlePlaceId: string | null }>(item: T) => ({
-      ...item,
-      place: places.get(item.googlePlaceId) || null,
-    });
-    return {
-      ...link,
-      candidates: link.candidates.map(withPlace),
-      restaurants: link.restaurants.map((item) => (needsPlace(item) ? withPlace(item) : { ...item, place: null })),
-    };
+    // 取得は回数で課金されるため、表示に要るものだけにする。確認後は候補を選び直さず、
+    // 店名を自社の DB に持つ店舗はその店名を表示する
+    const confirmed = link.status === 'CONFIRMED';
+    const [candidates, restaurants] = await Promise.all([
+      Promise.all(link.candidates.map((item) => this.withPlace(item, !confirmed))),
+      Promise.all(link.restaurants.map((item) => this.withPlace(item, item.name === null))),
+    ]);
+    return { ...link, candidates, restaurants };
+  }
+
+  private async withPlace<T extends { googlePlaceId: string | null }>(item: T, needed: boolean) {
+    const place = needed && item.googlePlaceId ? await this.googleMap.getPlace(item.googlePlaceId) : null;
+    return { ...item, place };
   }
 
   /**

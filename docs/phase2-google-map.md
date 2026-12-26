@@ -184,7 +184,8 @@ URL に書かれた place ID はユーザーが送った値なので、place ID 
 ```
 
 - ユーザーが店舗を確認するには店名が要るため、この段階で加える。
-- 値は Place Details で都度取得し、DB にもログにも残さない。1 回の応答の中で同じ place ID が重なるときは、取得を 1 回にまとめる。
+- 値は Place Details で都度取得し、DB にもログにも残さない。
+- 確認済み（`CONFIRMED`）のリンクでは、候補を選び直さないため、`candidates` の `place` は取得せず、すべて `null` にする。店名がない店舗と同じ place ID の候補も `null` にそろえ、店名は `restaurants` の `place` で返す。
 - 店名が返らないときは `place` を `null` にする。住所と URL が返らないときは空文字にする。
 - 店名を自社の DB に持つ店舗（`name` がある店舗）は、Google から取得せず `place` を `null` にする。[店舗データ](./overture-places.md#確認post-linksidconfirm-の追加)で加えた。
 - place ID がない店舗と、取得に失敗したときは `place` を `null` にする。取得に失敗しても `GET /links/:id` は `200` を返す。
@@ -226,7 +227,7 @@ enum CandidateSource {
 | 照会（`id` だけ） | Place Details Essentials (IDs Only) | 無制限 | なし |
 | 表示用の取得（店名、住所、Google Map の URL） | Place Details Pro | 5,000 回 | $17 |
 
-表示用の取得は、`GET /links/:id` のたびに、候補と、店名を自社の DB に持たない店舗の place ID 1 つにつき 1 回かかる。Field Mask に項目を足すと区分が上がることがあるため、テストで固定する。
+表示用の取得は、`GET /links/:id` のたびに、確認前のリンクでは候補 1 件につき 1 回、確認済みのリンクでは店名を自社の DB に持たない店舗 1 件につき 1 回かかる。確認済みのリンクの候補にはかからない。Field Mask に項目を足すと区分が上がることがあるため、テストで固定する。
 
 ## 秘密情報
 

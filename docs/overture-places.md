@@ -264,7 +264,7 @@ flowchart TD
 - 写す住所は、検索 API の `address` と同じ形（市区町村と番地をつなげたもの）にする。
 - `candidateId`、`name`、`address` が `null` のときと、`name`、`address` が空白だけのときは、省略と同じに扱う。Overture の値は、上限の文字数を超えていてもそのまま写す。
 - `candidateId` がこのリンクの候補でなければ、`candidate` と同じく `422 CANDIDATE_NOT_FOUND` を返す。`overtureId` が UUID の形式でないときは、`OverturePlace` にない場合と同じ `422` を返す。
-- `GET /links/:id` では、`name` がある店舗の `place` を Google から取得せず、`null` にする。クライアントは `name` と `address` を表示する。`candidates` の `place` は、確認後も今までどおり Google から取得する。
+- `GET /links/:id` では、`name` がある店舗の `place` を Google から取得せず、`null` にする。クライアントは `name` と `address` を表示する。確認済みのリンクでは、`candidates` の `place` も取得せず、すべて `null` にする（[段階 2](./phase2-google-map.md#api-の変更)）。
 - 選んだ後に取り込みが走り、検索に出なくなった店舗でも、行が残っていれば保存できる。
 - 同じ `overtureId` や `candidateId` を 1 回の確認で 2 度指定したら、`400 INVALID_REQUEST` を返す。`overture` と `candidate` に同じ `candidateId` を指定したときも同じ。
 
@@ -325,7 +325,7 @@ Overture のデータは無料。Google の店名取得（Place Details Pro）�
 |---|---|---|
 | 50,000 回 | 約 $765 | 約 $85 |
 
-8 割は仮の値で、検索で選ばれた割合を測って見直す。詳細を開いたときの取得は含まない。
+8 割は仮の値で、検索で選ばれた割合を測って見直す。詳細を開いたときの取得と、確認前のリンクで候補を表示するときの取得は含まない。
 
 検索用データの大きさは、確認時の列で約 165 MB。月次更新では一時的に、作業用テーブルの分も必要になる。
 

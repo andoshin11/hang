@@ -59,7 +59,7 @@ curl http://localhost:3000/links/<id>/confirm -H 'Content-Type: application/json
 
 `overture` には、同じ店だと確かめた Google の候補の `candidateId` と、直した `name`・`address` を添えられます。省略した店名・住所には Overture の値が入ります。同じ店舗がすでに保存されていれば、その店舗を使います。規則は[仕様書](docs/overture-places.md#保存する店舗)にあります。
 
-`GET /links/:id` は、候補と、店名を保存していない店舗の店名・住所を毎回 Google から取得します。店名を保存している店舗は Google に問い合わせず、`place` を `null` にして `name` と `address` を返します。月 5,000 回を超えると課金されるため、繰り返し呼ぶときは注意してください。店舗の候補を出す処理は無料です。
+`GET /links/:id` は、確認前の候補と、店名を保存していない店舗の店名・住所を、毎回 Google から取得します。確認済みのリンクの候補は Google に問い合わせず、`place` を `null` にします。店名を保存している店舗も同じで、`name` と `address` を返します。月 5,000 回を超えると課金されるため、繰り返し呼ぶときは注意してください。店舗の候補を出す処理は無料です。
 
 解析に失敗したリンク（`FAILED`）は、同じ URL を `POST /links` にもう一度送るとやり直します。
 
