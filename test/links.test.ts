@@ -199,8 +199,11 @@ describe('POST /links/:id/confirm', () => {
         {
           id: expect.stringMatching(UUID_V7),
           googlePlaceId: null,
+          overtureId: null,
           name: 'テスト食堂',
           address: '東京都渋谷区',
+          latitude: null,
+          longitude: null,
           confirmedAt: expect.stringMatching(/Z$/),
         },
       ],
@@ -474,7 +477,16 @@ describe('Google Map の解析', () => {
 
     const { body: confirmed } = await confirm(body.id, [candidate(body.candidates[0].id)]).expect(200);
     expect(confirmed.restaurants).toEqual([
-      { id: expect.any(String), googlePlaceId: PLACE_ID, name: null, address: null, confirmedAt: expect.any(String) },
+      {
+        id: expect.any(String),
+        googlePlaceId: PLACE_ID,
+        overtureId: null,
+        name: null,
+        address: null,
+        latitude: null,
+        longitude: null,
+        confirmedAt: expect.any(String),
+      },
     ]);
     expect(confirmed.candidates[0]).not.toHaveProperty('place');
 

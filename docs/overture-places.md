@@ -166,12 +166,17 @@ Overture だけでは、閉店した店をほとんど見分けられない。�
 | 既存の店舗 | 動作 |
 |---|---|
 | `overtureId` が一致 | その店舗を使う。`googlePlaceId` が空なら入れる |
-| `googlePlaceId` だけが一致 | その店舗を使う。`overtureId` が空なら入れ、空の店名・住所・位置を補う |
+| `googlePlaceId` だけが一致 | その店舗を使う。`overtureId` が空なら入れ、空の店名・住所・位置を補う。別の `overtureId` が入っていれば、何も書き換えない |
 | それぞれ別の店舗と一致 | `overtureId` が一致した店舗を使い、どちらも書き換えない |
 | どちらも一致しない | 新しい店舗を作る |
 
 - すでに入っている外部 ID、店名、住所、位置は置き換えない。
-- 別々の店舗と一致した件数と、`googlePlaceId` が一致したのに `overtureId` が違った件数を記録する。統合機能が要るかの判断に使う。
+- `overtureId` が一致した店舗に別の `googlePlaceId` が入っていて、指定された候補の place ID を持つ店舗がほかになければ、その店舗をそのまま使う。
+- 空の店名・住所を補うときも、新しい店舗と同じく、ユーザーが直した値があればそれを、なければ Overture の値を使う。直した値を捨てて、直す前の値を残さないため。
+- `googlePlaceId` を入れるときは、`placeIdRefreshedAt` に候補の `createdAt` を入れる。
+- 1 回の確認の別々の指定が、保存済みの同じ店舗に行き着くことがある。このときは紐付けを 1 件にまとめるので、応答の `restaurants` は指定した件数より少なくなる。
+- 同じ外部 ID を使う確認は、トランザクションの間だけ有効な Postgres のアドバイザリーロックで、1 つずつ進める。`overtureId` と `googlePlaceId` のロックを、店舗に書き込む前に決まった順でまとめて取るため、デッドロックしない。一意制約は最後の守りとして残す。
+- 別々の店舗と一致した件数（`separateRestaurants`）と、`googlePlaceId` だけが一致し、別の `overtureId` が入っていた件数（`differentOvertureId`）を記録する。統合機能が要るかの判断に使う。確認が確定した後に、どちらかが 1 件以上あればログに 1 行で出す。店名、住所、位置、リンク、外部 ID は含めない。
 
 ## ユーザーによる店の選択
 
@@ -253,12 +258,15 @@ flowchart TD
 |---|---|
 | `overtureId` | 必須。`OverturePlace` にないときは `422 PLACE_NOT_FOUND` を返す |
 | `candidateId` | 任意。ユーザーが、同じ店だと確かめた Google の候補。自動では付けない |
-| `name`、`address` | 任意。ユーザーが直したときだけ送る。新しい店舗を作るときに使い、省略時は Overture の値を写す |
+| `name`、`address` | 任意。ユーザーが直したときだけ送る。新しい店舗を作るときと、既存の店舗の空の項目を補うときに使い、省略時は Overture の値を写す。文字数の上限は `manual` と同じ |
 
-- 応答の `restaurants` の要素に、`overtureId`、`latitude`、`longitude` を加える。
-- `GET /links/:id` では、`name` がある店舗の `place` を Google から取得せず、`null` にする。クライアントは `name` と `address` を表示する。
+- 応答の `restaurants` の要素に、`overtureId`、`latitude`、`longitude` を加える。値がなければ `null` にする。
+- 写す住所は、検索 API の `address` と同じ形（市区町村と番地をつなげたもの）にする。
+- `candidateId`、`name`、`address` が `null` のときと、`name`、`address` が空白だけのときは、省略と同じに扱う。Overture の値は、上限の文字数を超えていてもそのまま写す。
+- `candidateId` がこのリンクの候補でなければ、`candidate` と同じく `422 CANDIDATE_NOT_FOUND` を返す。`overtureId` が UUID の形式でないときは、`OverturePlace` にない場合と同じ `422` を返す。
+- `GET /links/:id` では、`name` がある店舗の `place` を Google から取得せず、`null` にする。クライアントは `name` と `address` を表示する。`candidates` の `place` は、確認後も今までどおり Google から取得する。
 - 選んだ後に取り込みが走り、検索に出なくなった店舗でも、行が残っていれば保存できる。
-- 同じ `overtureId` や `candidateId` を 1 回の確認で 2 度指定したら、`400 INVALID_REQUEST` を返す。
+- 同じ `overtureId` や `candidateId` を 1 回の確認で 2 度指定したら、`400 INVALID_REQUEST` を返す。`overture` と `candidate` に同じ `candidateId` を指定したときも同じ。
 
 ## Google との役割分担
 
@@ -292,6 +300,7 @@ flowchart TD
 | `Restaurant` | `overtureId`（任意、一意）、`latitude`、`longitude`（任意、必ず組で持つ）を追加 | 選んだ店舗と、その時点の位置 |
 
 - `Restaurant.name` と `address` に入れてよい値を、「ユーザーの入力値」から「ユーザーの入力値か Overture の値」に広げる。Google の値は今後も入れない。
+- `Restaurant` の `latitude` と `longitude` は、両方あるか両方空かのどちらかになるよう、DB の CHECK 制約でも守る。
 - `Restaurant.overtureId` には外部キーを付けない。`OverturePlace` を作り直しても、保存済みの店舗に影響させないため。
 - `OverturePlace.address` には、Overture の `freeform`（番地の側）をそのまま入れる。市区町村とは、検索 API がつなげる。
 - `OverturePlace.category` には、Overture の `taxonomy.primary` を入れる。`japanese_restaurant` のように、`basic_category` より細かい。
@@ -332,10 +341,10 @@ Overture のデータは無料。Google の店名取得（Place Details Pro）�
 - [ ] 同じ版を 2 回取り込んでも、データが変わらない。
 - [ ] 検査で中止したときと途中で失敗したとき、前回のデータで検索できる。
 - [ ] ID がなくなった店舗が検索に出なくなり、保存済みの店舗は変わらない。
-- [ ] 同じ店舗を 2 つのリンクから選んでも、`Restaurant` が 1 件になる。同時に確認しても同じ。
-- [ ] 「保存する店舗」の 4 つの状況を、それぞれ自動テストで確かめられる。
-- [ ] Overture から選んだ店舗を、Google に問い合わせずに表示できる。
-- [ ] Google から取得した値と、URL から取り出した店名・位置が、検索に使われず、DB とログに残らない。
+- [x] 同じ店舗を 2 つのリンクから選んでも、`Restaurant` が 1 件になる。同時に確認しても同じ。
+- [x] 「保存する店舗」の 4 つの状況を、それぞれ自動テストで確かめられる。
+- [x] Overture から選んだ店舗を、Google に問い合わせずに表示できる。
+- [x] Google から取得した値と、URL から取り出した店名・位置が、検索に使われず、DB とログに残らない。
 - [ ] 評価用リンクの店舗の 70% 以上が、検索結果の 20 件以内に出る。値は仮とする。
 
 ## 作る順番
@@ -352,7 +361,7 @@ Overture のデータは無料。Google の店名取得（Place Details Pro）�
 ## 未決事項
 
 - **Google Map のリンクで、店名を入力してもらう手間を許容できるか。** Google に確認するか専門家の見解を得て、自動で照合できると分かれば省ける。
-- **place ID と Overture の ID を、同じ店舗に並べて保存してよいか。** place ID の保存は認められているが、組み合わせについての記述は見つかっていない。
+- **place ID と Overture の ID を、同じ店舗に並べて保存してよいか。** PoC では並べて保存する。place ID の保存は認められているが、組み合わせについての記述は見つかっていないため、公開前に確認する。
 - **飲食店の一覧を主な機能とするアプリで、Google の内容を表示してよいか。** 規約は「listings or directory service」での利用を禁止例に挙げている（3.2.3(d)）。段階 2 の表示にも関わるため、公開前に確認する。
 - **地図に何を使うか。** Google 以外の地図なら、Google の内容と同じ画面に出せない。
 - **店名の修正をほかのユーザーにも見せるか。** 今の設計では、最初に確認した人の店名が全員に出る。認証を加える段階で決める。

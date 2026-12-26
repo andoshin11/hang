@@ -9,6 +9,7 @@ const ERRORS = {
   LINK_ALREADY_CONFIRMED: { status: 409, message: 'リンクは確認済みです' },
   UNSUPPORTED_URL: { status: 422, message: '対応していない URL です' },
   CANDIDATE_NOT_FOUND: { status: 422, message: '候補が見つかりません' },
+  PLACE_NOT_FOUND: { status: 422, message: '店舗が見つかりません' },
   INTERNAL_ERROR: { status: 500, message: 'サーバーでエラーが発生しました' },
 } as const;
 

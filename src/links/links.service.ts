@@ -8,8 +8,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { findLink, type LinkDetailResponse, type LinkFilter, type LinkResponse } from './link-response.js';
 import { normalizeUrl } from './normalize-url.js';
 import type { RestaurantInput } from './requests.js';
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+import { saveRestaurants } from './save-restaurants.js';
+import { UUID } from './uuid.js';
 
 /** PENDING のままこの時間を過ぎたら、途中で止まったとみなす。解析の上限（10 秒）より十分に長くする */
 const STALE_AFTER_MS = 60_000;
@@ -58,8 +58,12 @@ export class LinksService {
     const link = UUID.test(id) ? await findLink(this.prisma.db, { id }) : null;
     if (!link) throw new ApiError('LINK_NOT_FOUND');
 
+    // 店名を自社の DB に持つ店舗は、Google に問い合わせずに表示する
+    const needsPlace = ({ name }: LinkResponse['restaurants'][number]) => name === null;
     // 確認後は候補と店舗が同じ place ID を持つ。取得は回数で課金されるため、1 回にまとめる
-    const placeIds = new Set([...link.candidates, ...link.restaurants].map((item) => item.googlePlaceId));
+    const placeIds = new Set(
+      [...link.candidates, ...link.restaurants.filter(needsPlace)].map((item) => item.googlePlaceId),
+    );
     const places = new Map(
       await Promise.all(
         [...placeIds].map(async (placeId) => [placeId, placeId && (await this.googleMap.getPlace(placeId))] as const),
@@ -72,7 +76,7 @@ export class LinksService {
     return {
       ...link,
       candidates: link.candidates.map(withPlace),
-      restaurants: link.restaurants.map(withPlace),
+      restaurants: link.restaurants.map((item) => (needsPlace(item) ? withPlace(item) : { ...item, place: null })),
     };
   }
 
@@ -119,20 +123,26 @@ export class LinksService {
   async confirm(id: string, inputs: RestaurantInput[]): Promise<LinkResponse> {
     if (!UUID.test(id)) throw new ApiError('LINK_NOT_FOUND');
 
-    return this.prisma.db.transaction(async (tx) => {
+    const { link, conflicts } = await this.prisma.db.transaction(async (tx) => {
       await markAsConfirmed(tx, id);
-      const restaurantIds = [
-        ...(await saveCandidates(tx, id, inputs)),
-        ...(await saveManualRestaurants(tx, inputs)),
-      ];
+      const { restaurantIds, conflicts } = await saveRestaurants(tx, id, inputs);
       for (const restaurantId of restaurantIds) {
         await tx.orm.public.RestaurantLink.create({ restaurantId, sourceLinkId: id });
       }
 
       const link = await findLink(tx, { id });
       if (!link) throw new Error('確認したリンクを読み出せませんでした');
-      return link;
+      return { link, conflicts };
     });
+
+    // 店舗の統合機能が要るかの判断に使う。取り消した確認を数えないよう、確定した後に出す。
+    // 店名・住所・位置・リンクは出さない
+    if (conflicts.separateRestaurants > 0 || conflicts.differentOvertureId > 0) {
+      this.logger.log(
+        `店舗の外部 ID の食い違い: separateRestaurants=${conflicts.separateRestaurants} differentOvertureId=${conflicts.differentOvertureId}`,
+      );
+    }
+    return link;
   }
 }
 
@@ -146,44 +156,6 @@ async function markAsConfirmed(tx: Tx, id: string): Promise<void> {
   const link = await tx.orm.public.SourceLink.where({ id }).select('status').first();
   if (!link) throw new ApiError('LINK_NOT_FOUND');
   throw new ApiError(link.status === 'CONFIRMED' ? 'LINK_ALREADY_CONFIRMED' : 'LINK_NOT_READY');
-}
-
-async function saveCandidates(tx: Tx, sourceLinkId: string, inputs: RestaurantInput[]): Promise<string[]> {
-  const ids = inputs.flatMap((input) => (input.type === 'candidate' ? [input.candidateId] : []));
-  if (ids.length === 0) return [];
-  if (!ids.every((id) => UUID.test(id))) throw new ApiError('CANDIDATE_NOT_FOUND');
-
-  // 同じ店舗を含む別のリンクが同時に確認されてもデッドロックしないように、保存の順序をそろえる
-  const candidates = await tx.orm.public.LinkCandidate.where({ sourceLinkId })
-    .where((candidate) => candidate.id.in(ids))
-    .orderBy((candidate) => candidate.googlePlaceId.asc())
-    .all();
-  if (candidates.length !== ids.length) throw new ApiError('CANDIDATE_NOT_FOUND');
-
-  const restaurantIds: string[] = [];
-  for (const { googlePlaceId, createdAt } of candidates) {
-    // 同じ place ID の店舗があれば、何も変えずにその店舗を使う
-    const restaurant = await tx.orm.public.Restaurant.select('id').upsert({
-      create: { googlePlaceId, placeIdRefreshedAt: createdAt },
-      update: {},
-      conflictOn: ['googlePlaceId'],
-    });
-    restaurantIds.push(restaurant.id);
-  }
-  return restaurantIds;
-}
-
-async function saveManualRestaurants(tx: Tx, inputs: RestaurantInput[]): Promise<string[]> {
-  const restaurantIds: string[] = [];
-  for (const input of inputs) {
-    if (input.type !== 'manual') continue;
-    const restaurant = await tx.orm.public.Restaurant.select('id').create({
-      name: input.name,
-      address: input.address,
-    });
-    restaurantIds.push(restaurant.id);
-  }
-  return restaurantIds;
 }
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {

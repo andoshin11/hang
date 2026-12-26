@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'cef229f0d5abe6e3bb965411b0e15556a6d01b50f25639be9c35d3bd1a826c48'>;
+  StorageHashBase<'d0c8843ad0c76706a32c934abf461dd92e2113a5b3a52b3e50ca6bf1d33b86b8'>;
 export type ExecutionHash =
   ExecutionHashBase<'78c3c46e3eaf14e7f1c8d8046fb22b711cbb938f0684577e0193d16cabecbfd6'>;
 export type ProfileHash =
@@ -421,7 +421,10 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['Restaurant']['createdAt'];
     googlePlaceId: FieldOutputTypes['public']['Restaurant']['googlePlaceId'];
     id: FieldOutputTypes['public']['Restaurant']['id'];
+    latitude: FieldOutputTypes['public']['Restaurant']['latitude'];
+    longitude: FieldOutputTypes['public']['Restaurant']['longitude'];
     name: FieldOutputTypes['public']['Restaurant']['name'];
+    overtureId: FieldOutputTypes['public']['Restaurant']['overtureId'];
     placeIdRefreshedAt: FieldOutputTypes['public']['Restaurant']['placeIdRefreshedAt'];
     updatedAt: FieldOutputTypes['public']['Restaurant']['updatedAt'];
     links: public_RestaurantLink[];
@@ -754,9 +757,27 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly latitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly longitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly overtureId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -776,7 +797,10 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['googlePlaceId'] }];
+              uniques: readonly [
+                { readonly columns: readonly ['googlePlaceId'] },
+                { readonly columns: readonly ['overtureId'] },
+              ];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -1206,9 +1230,21 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly latitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly longitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
               readonly name: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly overtureId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
               readonly placeIdRefreshedAt: {
                 readonly nullable: true;
@@ -1248,7 +1284,10 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly googlePlaceId: { readonly column: 'googlePlaceId' };
                 readonly id: { readonly column: 'id' };
+                readonly latitude: { readonly column: 'latitude' };
+                readonly longitude: { readonly column: 'longitude' };
                 readonly name: { readonly column: 'name' };
+                readonly overtureId: { readonly column: 'overtureId' };
                 readonly placeIdRefreshedAt: { readonly column: 'placeIdRefreshedAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };

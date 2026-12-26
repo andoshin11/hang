@@ -74,7 +74,7 @@ stateDiagram-v2
 ```
 
 - `candidates` の要素は `{ "id", "googlePlaceId", "confidence" }`。
-- `restaurants` は確認済みの店舗。要素は `{ "id", "googlePlaceId", "name", "address", "confirmedAt" }`。
+- `restaurants` は確認済みの店舗。要素は `{ "id", "googlePlaceId", "name", "address", "confirmedAt" }`。[店舗データ](./overture-places.md#確認post-linksidconfirm-の追加)で `overtureId`、`latitude`、`longitude` を加えた。
 - 同じ URL が同時に送られたときは、`normalizedUrl` の一意制約で片方を弾き、既存のリンクを返す。
 
 ### リンク取得：`GET /links/:id`
@@ -100,6 +100,8 @@ stateDiagram-v2
 | `manual` | 候補にない、または内容が違う | `name`（必須、1〜100 文字）、`address`（任意、200 文字まで） |
 
 `200` で、リンク登録と同じ形を返す。`status` は `CONFIRMED` になり、`restaurants` に保存した店舗が入る。
+
+取り込んだ店舗を選ぶ `overture` は、[店舗データの仕様書](./overture-places.md#確認post-linksidconfirm-の追加)で加えた。
 
 処理は 1 つのトランザクションで行う。どれか 1 件でも失敗したら、何も保存しない。
 

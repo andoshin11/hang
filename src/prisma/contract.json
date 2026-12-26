@@ -517,10 +517,31 @@
                   "kind": "scalar"
                 }
               },
+              "latitude": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "longitude": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "overtureId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
                   "kind": "scalar"
                 }
               },
@@ -576,8 +597,17 @@
                 "id": {
                   "column": "id"
                 },
+                "latitude": {
+                  "column": "latitude"
+                },
+                "longitude": {
+                  "column": "longitude"
+                },
                 "name": {
                   "column": "name"
+                },
+                "overtureId": {
+                  "column": "overtureId"
                 },
                 "placeIdRefreshedAt": {
                   "column": "placeIdRefreshedAt"
@@ -1138,6 +1168,11 @@
             "Restaurant": {
               "checks": [
                 {
+                  "expression": "(latitude IS NULL) = (longitude IS NULL)",
+                  "name": "restaurant_latitude_longitude_pair_5072a0f2",
+                  "prefix": "restaurant_latitude_longitude_pair"
+                },
+                {
                   "expression": "\"googlePlaceId\" IS NOT NULL OR (name IS NOT NULL AND btrim(name) <> '')",
                   "name": "restaurant_place_id_or_name_8682f9f6",
                   "prefix": "restaurant_place_id_or_name"
@@ -1171,9 +1206,24 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "latitude": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                },
+                "longitude": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                },
                 "name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "overtureId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
                   "nullable": true
                 },
                 "placeIdRefreshedAt": {
@@ -1204,6 +1254,11 @@
                 {
                   "columns": [
                     "googlePlaceId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "overtureId"
                   ]
                 }
               ]
@@ -1446,7 +1501,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "cef229f0d5abe6e3bb965411b0e15556a6d01b50f25639be9c35d3bd1a826c48"
+    "storageHash": "d0c8843ad0c76706a32c934abf461dd92e2113a5b3a52b3e50ca6bf1d33b86b8"
   },
   "execution": {
     "executionHash": "78c3c46e3eaf14e7f1c8d8046fb22b711cbb938f0684577e0193d16cabecbfd6",
