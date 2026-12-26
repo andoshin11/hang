@@ -11,6 +11,7 @@ export interface NormalizedLink {
 }
 
 const GOOGLE_HOSTS = new Set(['www.google.com', 'google.com', 'www.google.co.jp', 'google.co.jp']);
+const GOOGLE_MAPS_HOSTS = new Set(['maps.google.com', 'maps.google.co.jp']);
 const X_HOSTS = new Set(['x.com', 'twitter.com'].flatMap((h) => [h, `www.${h}`, `mobile.${h}`]));
 const INSTAGRAM_HOSTS = new Set(['www.instagram.com', 'instagram.com']);
 /** Instagram が画面のパスに使う語。ユーザー名や投稿のコードとはみなさない */
@@ -67,7 +68,7 @@ function normalizeGoogleMap(url: URL): Match {
   const has = (...keys: string[]) => keys.some((key) => query.get(key));
 
   let path: string | undefined;
-  if (url.hostname === 'maps.google.com') {
+  if (GOOGLE_MAPS_HOSTS.has(url.hostname)) {
     if (/^\/(maps\/?)?$/.test(url.pathname) && has('q', 'cid')) path = '/maps';
   } else if (GOOGLE_HOSTS.has(url.hostname)) {
     const [root, kind, ...rest] = pathSegments(url);
