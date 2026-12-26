@@ -151,6 +151,7 @@ stateDiagram-v2
 - `/maps/place/` と `/maps/search/` は、店名などがパスになくても、`/maps/search/?api=1&query=...` のようにクエリで対象を指していれば受け付ける。
 - `ftid` と、`maps.google.com` の `/maps?...` は、[段階 2](./phase2-google-map.md) で加えた。
 - `/reels/audio/{id}` は投稿ではなく音源のページなので、受け付けない。
+- Instagram では、`accounts`、`audio`、`direct`、`explore`、`p`、`reel`、`reels`、`share`、`stories`、`tv` を、大文字・小文字を問わず、ユーザー名や投稿のコードとみなさない。`/explore/p/{code}` などは受け付けない。
 - X と Instagram の URL は、末尾に `/photo/1` などが付いていても受け付ける。
 - 同じ店舗を指す Google Map の URL が別々の形で届くことがある。段階 1 では別のリンクとして扱い、段階 2 で place ID により店舗を 1 つにまとめる。
 - Instagram の `/share/` で始まる URL は、投稿のコードを含まないため受け付けない。`/tv/{code}` は、[段階 4](./phase4-instagram.md) で加えた。

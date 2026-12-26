@@ -53,7 +53,7 @@ Instagram の投稿を見ながら、ユーザーが店舗を検索して保存�
 | `/reels/{code}` | `400`。正規化で `/p/` にそろえるため影響はない |
 | 応答の項目 | `html`、`provider_name`、`provider_url`、`type`、`version`、`width`。投稿者名と画像の URL は独立した項目としては返らない |
 | `html` の中身 | 投稿の本文は入っていない。ブラウザで `embeds.js` が動くと、Instagram から直接読み込まれる |
-| Chrome での表示 | Instagram にログインしていない状態で、動画の投稿とリールの画像と本文が表示された |
+| ブラウザでの表示 | Instagram にログインしていない状態で、画像と本文が表示された。動画の投稿は Chrome とヘッドレスの Chromium、リールはヘッドレスの Chromium で確かめた |
 | `hidecaption=true` | 本文が表示されなくなった |
 | 存在しない投稿 | `400`、`code` は `24` |
 | プロフィールの URL | `400`、`code` は `100` |
@@ -118,12 +118,12 @@ flowchart TD
 - 1 回の通信は 3 秒、全体は 10 秒で打ち切る。`5xx`、時間切れ、接続の失敗は 1 回だけ再試行する。段階 2 の通信処理と共通にする。
 - 転送には従わず、再試行もしない。
 - 応答の `html` は、空でない文字列であることだけを確かめる。
-- ログには、リンクの `id`、`reason`、HTTP ステータス、Meta の `code`（数値のときだけ）を出す。投稿の URL、`html`、エラーの文面は出さない。
+- ログには、リンクの `id`、`reason`、HTTP ステータス、Meta の `code`（数値のときだけ）を出す。投稿の URL、`html`、エラーの文面は出さない。`5xx` では応答の本文を読まずに再試行するため、`code` は出さない。
 
 ### URL の判別
 
 - `www.instagram.com` と `instagram.com` の `/tv/{code}` を受け付け、`/p/{code}/` にそろえる。
-- `/share/` で始まる URL は、`/share/p/{code}` と `/share/reel/{code}` も含めて `UNSUPPORTED_URL` にする。投稿を特定するには `instagram.com` への通信が必要になるため。
+- `/share/` で始まる URL は、`/share/p/{code}` と `/share/reel/{code}` も含め、大文字・小文字を問わず `UNSUPPORTED_URL` にする。投稿を特定するには `instagram.com` への通信が必要になるため。
 
 ## 画面を作るときの決まり
 

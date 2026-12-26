@@ -13,6 +13,19 @@ export interface NormalizedLink {
 const GOOGLE_HOSTS = new Set(['www.google.com', 'google.com', 'www.google.co.jp', 'google.co.jp']);
 const X_HOSTS = new Set(['x.com', 'twitter.com'].flatMap((h) => [h, `www.${h}`, `mobile.${h}`]));
 const INSTAGRAM_HOSTS = new Set(['www.instagram.com', 'instagram.com']);
+/** Instagram が画面のパスに使う語。ユーザー名や投稿のコードとはみなさない */
+const INSTAGRAM_RESERVED = new Set([
+  'accounts',
+  'audio',
+  'direct',
+  'explore',
+  'p',
+  'reel',
+  'reels',
+  'share',
+  'stories',
+  'tv',
+]);
 
 /** 残すクエリ。normalizedUrl に付ける順（名前順）に並べている */
 const GOOGLE_QUERY_KEYS = ['api', 'cid', 'ftid', 'q', 'query', 'query_place_id'];
@@ -103,12 +116,14 @@ function normalizeX(url: URL): Match {
 
 function normalizeInstagram(url: URL): Match {
   if (!INSTAGRAM_HOSTS.has(url.hostname)) return undefined;
-  const code =
-    /^\/(?:p|reels?|tv)\/([\w-]+)(?:\/|$)/.exec(url.pathname)?.[1] ??
-    // /share/p/{code} などの共有用の URL は、{code} が投稿のコードではない
-    /^\/(?!share\/)[\w.]+\/(?:p|reel)\/([\w-]+)(?:\/|$)/.exec(url.pathname)?.[1];
-  // /reels/audio/{id} は投稿ではなく、音源のページ
-  if (code === undefined || code === 'audio') return undefined;
+  const match =
+    /^\/(?:p|reels?|tv)\/([\w-]+)(?:\/|$)/.exec(url.pathname) ??
+    /^\/([\w.]+)\/(?:p|reel)\/([\w-]+)(?:\/|$)/.exec(url.pathname);
+  // ユーザー名（あるときだけ）と、投稿のコード
+  const names = match?.slice(1) ?? [];
+  const code = names.at(-1);
+  // /share/p/{code} の {code} は投稿のコードではなく、/reels/audio/{id} は音源のページ
+  if (code === undefined || names.some((name) => INSTAGRAM_RESERVED.has(name.toLowerCase()))) return undefined;
   return { provider: 'INSTAGRAM', normalizedUrl: `https://www.instagram.com/p/${code}/` };
 }
 
