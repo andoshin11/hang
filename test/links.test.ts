@@ -132,6 +132,29 @@ describe('POST /links', () => {
     expect(await count('SourceLink')).toBe(1);
   });
 
+  it('登録が確実にぶつかっても、一意制約の違反を起こさない', async () => {
+    // 読み取りだけを通すロックで、全員が「未登録」と判断してから、書き込みの手前で止まるようにする
+    await sql.query('BEGIN; LOCK TABLE "SourceLink" IN SHARE MODE');
+    const pending = Promise.all(Array.from({ length: 5 }, () => register('https://www.instagram.com/p/AbC/')));
+    try {
+      await vi.waitFor(async () => {
+        const { rows } = await sql.query(
+          `SELECT FROM pg_locks WHERE NOT granted AND relation = '"SourceLink"'::regclass`,
+        );
+        expect(rows).toHaveLength(5);
+      }, 10_000);
+    } finally {
+      await sql.query('COMMIT');
+    }
+
+    // 違反が起きれば、想定外の DB エラーとして 500 になる
+    const responses = await pending;
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 201]);
+    expect(new Set(responses.map((r) => r.body.id)).size).toBe(1);
+    expect(await count('SourceLink')).toBe(1);
+    expect(logs).toEqual([]);
+  });
+
   it.each([
     [422, 'UNSUPPORTED_URL', 'https://x.com.example.com/a/status/1'],
     [400, 'INVALID_URL', 'foo'],
