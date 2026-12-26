@@ -254,7 +254,7 @@ flowchart TD
 - `Restaurant.overtureId` には外部キーを付けない。`OverturePlace` を作り直しても、保存済みの店舗に影響させないため。
 - `OverturePlace.address` には、Overture の `freeform`（番地の側）をそのまま入れる。市区町村とは、検索 API がつなげる。
 - `OverturePlace.category` には、Overture の `taxonomy.primary` を入れる。`japanese_restaurant` のように、`basic_category` より細かい。
-- `OvertureImport` の追加の件数には、なくなった後に戻った ID も含める。合計は「前回の合計 + 追加 − 消失」になる。`status` は `RUNNING`、`SUCCEEDED`、`FAILED` のどれかで、強制終了で `RUNNING` のまま残った記録は、次の取り込みが `FAILED` にする。
+- `OvertureImport` の追加の件数には、なくなった後に戻った ID も含める。合計は「前回の合計 + 追加 − 消失」になる。変更の件数は、`lastSeenRelease` 以外のどれかの列が変わったものを数える。大半は `confidence` だけの変化になる。`status` は `RUNNING`、`SUCCEEDED`、`FAILED` のどれかで、強制終了で `RUNNING` のまま残った記録は、次の取り込みが `FAILED` にする。
 - `OverturePlace` は、緯度・経度と市区町村にインデックスを付ける。
 - 電話番号、Web サイト、SNS の URL は取り込まない。使い道が決まってから加える。
 
