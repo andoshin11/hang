@@ -160,6 +160,19 @@ form + .muted {
   margin: 12px 0;
 }
 
+/* Instagram の枠は、読み込み中は position: absolute で width: 100% になる。画面ではなく、この幅に合わせさせる */
+.frame {
+  position: relative;
+}
+
+/* Instagram の枠の最小の幅（326px と余白）が入らない画面では、左右の余白を使い、残りはこの中だけで横に動かす */
+@media (max-width: 359px) {
+  .frame {
+    margin: 0 -16px;
+    overflow-x: auto;
+  }
+}
+
 .list {
   margin: 12px 0;
   padding: 0;

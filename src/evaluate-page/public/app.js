@@ -423,7 +423,7 @@ class EmbedFailure extends Error {}
 async function showEmbed(area, post, timer, signal) {
   const name = PROVIDER_NAMES[post.provider];
   const status = h('p', { className: 'muted', role: 'status' }, '投稿を読み込んでいます…');
-  const frame = h('div');
+  const frame = h('div', { className: 'frame' });
   const open = h('a', { className: 'button', href: post.postUrl, target: '_blank', rel: 'noopener noreferrer' }, `${name} で開く`);
   area.replaceChildren(status, frame, open);
 
