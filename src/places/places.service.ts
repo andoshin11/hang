@@ -19,6 +19,9 @@ const MAX_RESULTS = 20;
 /** まとめる前に取り出す件数。まとめて 20 件を下回ったら、増やして取り直す */
 const FIRST_WINDOW = 60;
 const WINDOW_GROWTH = 4;
+/** 検索語がないときに、最初に見る半径（m）と、広げる倍率 */
+const FIRST_RING_METERS = 500;
+const RING_GROWTH = 4;
 /** 同じ店名でこの距離以内にあるものは、1 件にまとめる */
 const DUPLICATE_METERS = 50;
 const EARTH_RADIUS_METERS = 6_371_008.8;
@@ -47,21 +50,31 @@ export class PlacesService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async search(search: PlaceSearch): Promise<PlaceResponse[]> {
-    for (let window = FIRST_WINDOW; ; window *= WINDOW_GROWTH) {
-      const rows = await this.query(search, window);
+    const { near } = search;
+    // 検索語がなければ距離だけで並ぶ。狭い半径で window 件そろえば、それが半径全体でも近い順の先頭になるので、
+    // 狭い半径から広げる。都心で半径を広く取ったときに、範囲の全件を読まずに済む
+    let ring = near && !search.name ? Math.min(FIRST_RING_METERS, near.radiusMeters) : undefined;
+    let window = FIRST_WINDOW;
+    for (;;) {
+      const rows = await this.query(search, window, ring);
       const visible = rows.filter((row) => !row.duplicate);
-      // 取り出した件数が上限に届かなければ、条件に合う店舗をすべて見ている
-      if (visible.length >= MAX_RESULTS || rows.length < window) {
-        return visible.slice(0, MAX_RESULTS).map(toResponse);
+      if (visible.length >= MAX_RESULTS) return visible.slice(0, MAX_RESULTS).map(toResponse);
+      if (rows.length === window) {
+        window *= WINDOW_GROWTH;
+      } else if (near && ring !== undefined && ring < near.radiusMeters) {
+        ring = Math.min(ring * RING_GROWTH, near.radiusMeters);
+      } else {
+        // 取り出した件数が上限に届かず、半径全体を見ているので、条件に合う店舗をすべて見ている
+        return visible.map(toResponse);
       }
     }
   }
 
   /**
-   * 条件に合う店舗を順位の順に window 件取り出す。
+   * 条件に合う店舗を順位の順に window 件取り出す。ring を指定すると、地点からその距離以内の店舗だけを取り出す。
    * 同じ店名で 50 m 以内に、同じ条件に合い confidence がより高い店舗があるものには duplicate を付ける。
    */
-  private async query(search: PlaceSearch, window: number) {
+  private async query(search: PlaceSearch, window: number, ring?: number) {
     const { raw } = this.prisma.db;
     const { name, near, locality } = search;
     const joined = raw.sql`(${text(SEPARATOR)}::text || array_to_string(p."searchNames", ${text(SEPARATOR)}::text) || ${text(SEPARATOR)}::text)`.returns(
@@ -93,7 +106,9 @@ export class PlacesService {
                coalesce(p.confidence, -1) AS confidence, p."searchNames"[1] AS "duplicateKey",
                ${rank} AS rank, ${distance} AS distance
         FROM "OverturePlace" p
-        WHERE ${near ? withinBounds(raw, near) : TRUE(raw)} AND ${filter}
+        WHERE ${near ? withinBounds(raw, { ...near, radiusMeters: ring ?? near.radiusMeters }) : TRUE(raw)}
+          AND ${near && ring !== undefined ? raw.sql`${distance} <= ${float(ring)}::float8`.returns('pg/bool@1') : TRUE(raw)}
+          AND ${filter}
         ORDER BY rank, distance, confidence DESC, id
         LIMIT ${param(window, { codecId: 'pg/int4@1' })}::int4
       )

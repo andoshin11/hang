@@ -220,6 +220,40 @@ describe('近くの検索', () => {
     expect(await names({ near: near(1_000) })).toEqual(['中の店']);
   });
 
+  it('検索語がなければ狭い半径から広げて探し、遠い店舗も近い順に返す', async () => {
+    // 地点の近くには少ししかなく、残りは数 km 先にある
+    await insertAll([
+      [1, { name: '近くの店1', north: 100 }],
+      [2, { name: '近くの店2', east: 300 }],
+      ...Array.from({ length: 30 }, (_, i): [number, Place] => [i + 10, { name: `遠くの店${i}`, north: 1_000 + i * 120 }]),
+    ]);
+
+    const places = await found({ near: near(5_000) });
+    expect(places.map((place) => place.name)).toEqual([
+      '近くの店1',
+      '近くの店2',
+      ...Array.from({ length: 18 }, (_, i) => `遠くの店${i}`),
+    ]);
+    expect(places.map((place) => place.distanceMeters)).toEqual([...places.map((place) => place.distanceMeters)].sort((a, b) => a! - b!));
+  });
+
+  it('検索語がなくても、狭い半径の外にある同じ店名の店舗とまとめる', async () => {
+    // 狭い半径の境目の内側に confidence の低い店舗、外側に高い店舗がある
+    await insert(1, { name: 'テスト食堂', north: 490, confidence: 0.1 });
+    await insert(2, { name: 'テスト食堂', north: 520, confidence: 0.9 });
+    await insert(3, { name: '架空亭', north: 100 });
+
+    const places = await found({ near: near(5_000) });
+    expect(places.map((place) => place.id)).toEqual([id(3), id(2)]);
+  });
+
+  it('検索語がなければ、狭い半径に 20 件そろっていても、近い順の先頭を返す', async () => {
+    await insertAll(Array.from({ length: 70 }, (_, i): [number, Place] => [i + 1, { name: `店${i}`, north: 400 - i * 5 }]));
+
+    const places = await found({ near: near(5_000) });
+    expect(places.map((place) => place.name)).toEqual(Array.from({ length: 20 }, (_, i) => `店${69 - i}`));
+  });
+
   it('near がなければ距離で並べず、distanceMeters を null にする', async () => {
     await insert(1, { name: 'テスト食堂', north: 5_000, confidence: 0.9 });
     await insert(2, { name: 'テスト食堂', confidence: 0.1 });
