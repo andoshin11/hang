@@ -28,6 +28,12 @@ describe('Google Map', () => {
     ['https://maps.google.com?q=foo', 'https://www.google.com/maps?q=foo'],
     ['https://maps.google.com/maps?q=foo&hl=ja', 'https://www.google.com/maps?q=foo'],
     ['http://maps.google.com/maps/?cid=123', 'https://www.google.com/maps?cid=123'],
+    ['https://maps.google.co.jp/?cid=123&hl=ja', 'https://www.google.com/maps?cid=123'],
+    ['http://maps.google.co.jp/maps/?cid=123', 'https://www.google.com/maps?cid=123'],
+    [
+      'https://maps.google.co.jp/maps?q=テスト食堂 東京都架空区1-2-3&output=embed',
+      `https://www.google.com/maps?q=${PLACE}+%E6%9D%B1%E4%BA%AC%E9%83%BD%E6%9E%B6%E7%A9%BA%E5%8C%BA1-2-3`,
+    ],
     // 識別子は残す
     ['https://maps.google.com/?q=foo&ftid=0x1:0x2&entry=gps', 'https://www.google.com/maps?ftid=0x1%3A0x2&q=foo'],
     // 短縮 URL は展開せず、大文字・小文字も変えない
@@ -127,6 +133,11 @@ describe('対応外の URL は UNSUPPORTED_URL', () => {
     'https://maps.google.com/maps?ll=35.6,139.7',
     'https://maps.google.com/maps/place/Foo',
     'https://maps.google.com/foo?q=foo',
+    'https://maps.google.co.jp/',
+    'https://maps.google.co.jp/maps?ll=35.6,139.7',
+    'https://maps.google.co.jp/maps/place/Foo',
+    'https://maps.google.co.jp.example.com/maps?q=foo',
+    'https://notmaps.google.co.jp/maps?q=foo',
     'https://maps.app.goo.gl/',
     'https://maps.app.goo.gl/a/b',
     'https://goo.gl/abc',

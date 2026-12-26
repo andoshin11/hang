@@ -141,7 +141,7 @@ stateDiagram-v2
 
 | サービス | 受け付ける URL | 正規化後 |
 |---|---|---|
-| Google Map | `www.google.com`、`google.com`、`www.google.co.jp`、`google.co.jp` の `/maps/place/...`、`/maps/search/...`、`/maps?q=...`、`/maps?cid=...`。`maps.google.com` の `/?q=...`、`/?cid=...`、`/maps?q=...`、`/maps?cid=...` | `https://www.google.com/maps...`。`@緯度,経度,縮尺` の部分と、`q`、`cid`、`ftid`、`api`、`query`、`query_place_id` 以外のクエリを除く |
+| Google Map | `www.google.com`、`google.com`、`www.google.co.jp`、`google.co.jp` の `/maps/place/...`、`/maps/search/...`、`/maps?q=...`、`/maps?cid=...`。`maps.google.com`、`maps.google.co.jp` の `/?q=...`、`/?cid=...`、`/maps?q=...`、`/maps?cid=...` | `https://www.google.com/maps...`。`@緯度,経度,縮尺` の部分と、`q`、`cid`、`ftid`、`api`、`query`、`query_place_id` 以外のクエリを除く |
 | Google Map（短縮） | `maps.app.goo.gl/{code}`、`goo.gl/maps/{code}` | クエリを除く。展開はしない |
 | X | `x.com`、`twitter.com` とその `www.`・`mobile.` の `/{user}/status/{id}`、`/i/status/{id}`、`/i/web/status/{id}` | `https://x.com/i/status/{id}` |
 | Instagram | `www.instagram.com`、`instagram.com` の `/p/{code}`、`/reel/{code}`、`/reels/{code}`、`/tv/{code}`、`/{user}/p/{code}`、`/{user}/reel/{code}` | `https://www.instagram.com/p/{code}/` |
@@ -150,6 +150,7 @@ stateDiagram-v2
 - パスの大文字・小文字は区別する。Instagram と短縮 URL のコードは大文字・小文字で別物になる。
 - `/maps/place/` と `/maps/search/` は、店名などがパスになくても、`/maps/search/?api=1&query=...` のようにクエリで対象を指していれば受け付ける。
 - `ftid` と、`maps.google.com` の `/maps?...` は、[段階 2](./phase2-google-map.md) で加えた。
+- `maps.google.co.jp` は、日本の飲食店サイトの古い埋め込みやリンクで使われているため、`maps.google.com` と同じ扱いで受け付ける。
 - `/reels/audio/{id}` は投稿ではなく音源のページなので、受け付けない。
 - Instagram では、`accounts`、`audio`、`direct`、`explore`、`p`、`reel`、`reels`、`share`、`stories`、`tv` を、大文字・小文字を問わず、ユーザー名や投稿のコードとみなさない。`/explore/p/{code}` などは受け付けない。
 - X と Instagram の URL は、末尾に `/photo/1` などが付いていても受け付ける。

@@ -122,6 +122,16 @@ describe('POST /links', () => {
     expect(await count('SourceLink')).toBe(1);
   });
 
+  it('ホストだけが違う Google Map の URL は、200 で登録済みのリンクを返す', async () => {
+    const query = 'maps?q=架空食堂 東京都架空区1-2-3';
+    const first = await register(`https://maps.google.com/${query}`).expect(201);
+    for (const host of ['maps.google.co.jp', 'www.google.com', 'www.google.co.jp']) {
+      const { body } = await register(`https://${host}/${query}`).expect(200);
+      expect(body).toEqual(first.body);
+    }
+    expect(await count('SourceLink')).toBe(1);
+  });
+
   it('同じ URL が同時に送られても、リンクは 1 件になる', async () => {
     const responses = await Promise.all(
       Array.from({ length: 8 }, () => register('https://www.instagram.com/p/AbC/')),

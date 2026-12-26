@@ -205,14 +205,15 @@ describe('短縮 URL の展開', () => {
     expect(google.hosts).toEqual(['maps.app.goo.gl', 'places.googleapis.com', 'places.googleapis.com']);
   });
 
-  it.each(['https://maps.google.com/maps?q=Foo', `https://maps.google.com/?q=Foo&ftid=${FEATURE_ID}`])(
-    '転送先として受け付ける: %s',
-    async (url) => {
-      google.shortLinks[SHORT] = redirectTo(url);
-      expect(await resolve(SHORT)).toMatchObject({ candidates: [{ googlePlaceId: PLACE_ID }] });
-      expect(google.searches[0]!.body).toMatchObject({ textQuery: 'Foo' });
-    },
-  );
+  it.each([
+    'https://maps.google.com/maps?q=Foo',
+    `https://maps.google.com/?q=Foo&ftid=${FEATURE_ID}`,
+    'https://maps.google.co.jp/maps?q=Foo',
+  ])('転送先として受け付ける: %s', async (url) => {
+    google.shortLinks[SHORT] = redirectTo(url);
+    expect(await resolve(SHORT)).toMatchObject({ candidates: [{ googlePlaceId: PLACE_ID }] });
+    expect(google.searches[0]!.body).toMatchObject({ textQuery: 'Foo' });
+  });
 
   it('cid だけの URL に展開されたら 0 件にする', async () => {
     google.shortLinks[SHORT] = redirectTo('https://maps.google.com/maps?cid=1');
@@ -235,6 +236,7 @@ describe('短縮 URL の展開', () => {
     'https://example.com/maps/place/Foo',
     'http://169.254.169.254/latest/meta-data',
     'https://www.google.com.example.com/maps/place/Foo',
+    'https://maps.google.co.jp.example.com/maps?q=Foo',
     'https://www.google.com:8443/maps/place/Foo',
     'https://user@maps.app.goo.gl/b',
     'https://goo.gl/b',
