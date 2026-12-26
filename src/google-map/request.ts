@@ -41,6 +41,9 @@ export async function request<T>(
     const remaining = deadline - performance.now();
     if (remaining <= 0) throw new GoogleMapFailure('UPSTREAM_TIMEOUT');
 
+    // 締め切りに合わせたタイマーは、`performance.now()` で見た締め切りより少し早く動くことがある。
+    // そのため残り時間を測り直さず、このタイマーで時間切れになったら再試行しない
+    const untilDeadline = remaining <= options.requestTimeoutMs;
     const signal = AbortSignal.timeout(Math.ceil(Math.min(options.requestTimeoutMs, remaining)));
     try {
       const response = await options.fetch(url, { ...init, signal });
@@ -49,6 +52,7 @@ export async function request<T>(
       reason = 'UPSTREAM_ERROR';
     } catch (error) {
       if (error instanceof GoogleMapFailure) throw error;
+      if (signal.aborted && untilDeadline) throw new GoogleMapFailure('UPSTREAM_TIMEOUT');
       reason = signal.aborted ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR';
     }
   }
