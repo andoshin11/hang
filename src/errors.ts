@@ -10,6 +10,7 @@ const ERRORS = {
   UNSUPPORTED_URL: { status: 422, message: '対応していない URL です' },
   CANDIDATE_NOT_FOUND: { status: 422, message: '候補が見つかりません' },
   PLACE_NOT_FOUND: { status: 422, message: '店舗が見つかりません' },
+  EMBED_NOT_SUPPORTED: { status: 422, message: '埋め込みに対応していないリンクです' },
   INTERNAL_ERROR: { status: 500, message: 'サーバーでエラーが発生しました' },
 } as const;
 

@@ -104,8 +104,9 @@ function normalizeX(url: URL): Match {
 function normalizeInstagram(url: URL): Match {
   if (!INSTAGRAM_HOSTS.has(url.hostname)) return undefined;
   const code =
-    /^\/(?:p|reels?)\/([\w-]+)(?:\/|$)/.exec(url.pathname)?.[1] ??
-    /^\/[\w.]+\/(?:p|reel)\/([\w-]+)(?:\/|$)/.exec(url.pathname)?.[1];
+    /^\/(?:p|reels?|tv)\/([\w-]+)(?:\/|$)/.exec(url.pathname)?.[1] ??
+    // /share/p/{code} などの共有用の URL は、{code} が投稿のコードではない
+    /^\/(?!share\/)[\w.]+\/(?:p|reel)\/([\w-]+)(?:\/|$)/.exec(url.pathname)?.[1];
   // /reels/audio/{id} は投稿ではなく、音源のページ
   if (code === undefined || code === 'audio') return undefined;
   return { provider: 'INSTAGRAM', normalizedUrl: `https://www.instagram.com/p/${code}/` };

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
-import type { LinkDetailResponse, LinkResponse } from './link-response.js';
+import type { EmbedResponse, LinkDetailResponse, LinkResponse } from './link-response.js';
 import { LinksService } from './links.service.js';
 import { parseConfirmRequest, parseRegisterRequest } from './requests.js';
 
@@ -22,6 +22,12 @@ export class LinksController {
   @Get(':id')
   get(@Param('id') id: string): Promise<LinkDetailResponse> {
     return this.links.get(id);
+  }
+
+  @Get(':id/embed')
+  @Header('Cache-Control', 'no-store')
+  getEmbed(@Param('id') id: string): Promise<EmbedResponse> {
+    return this.links.getEmbed(id);
   }
 
   @Post(':id/confirm')

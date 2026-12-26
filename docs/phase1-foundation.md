@@ -143,7 +143,7 @@ stateDiagram-v2
 | Google Map | `www.google.com`、`google.com`、`www.google.co.jp`、`google.co.jp` の `/maps/place/...`、`/maps/search/...`、`/maps?q=...`、`/maps?cid=...`。`maps.google.com` の `/?q=...`、`/?cid=...`、`/maps?q=...`、`/maps?cid=...` | `https://www.google.com/maps...`。`@緯度,経度,縮尺` の部分と、`q`、`cid`、`ftid`、`api`、`query`、`query_place_id` 以外のクエリを除く |
 | Google Map（短縮） | `maps.app.goo.gl/{code}`、`goo.gl/maps/{code}` | クエリを除く。展開はしない |
 | X | `x.com`、`twitter.com` とその `www.`・`mobile.` の `/{user}/status/{id}`、`/i/status/{id}`、`/i/web/status/{id}` | `https://x.com/i/status/{id}` |
-| Instagram | `www.instagram.com`、`instagram.com` の `/p/{code}`、`/reel/{code}`、`/reels/{code}`、`/{user}/p/{code}`、`/{user}/reel/{code}` | `https://www.instagram.com/p/{code}/` |
+| Instagram | `www.instagram.com`、`instagram.com` の `/p/{code}`、`/reel/{code}`、`/reels/{code}`、`/tv/{code}`、`/{user}/p/{code}`、`/{user}/reel/{code}` | `https://www.instagram.com/p/{code}/` |
 
 - `http` は `https` に、ホスト名は小文字にそろえ、`#` 以降を除く。残すクエリは名前順に並べる。
 - パスの大文字・小文字は区別する。Instagram と短縮 URL のコードは大文字・小文字で別物になる。
@@ -152,7 +152,8 @@ stateDiagram-v2
 - `/reels/audio/{id}` は投稿ではなく音源のページなので、受け付けない。
 - X と Instagram の URL は、末尾に `/photo/1` などが付いていても受け付ける。
 - 同じ店舗を指す Google Map の URL が別々の形で届くことがある。段階 1 では別のリンクとして扱い、段階 2 で place ID により店舗を 1 つにまとめる。
-- 公式の埋め込み API では、同じ動画の投稿を `/p/{code}` と `/reel/{code}` のどちらでも呼べた。リールとして投稿されたものは、[段階 4](./phase4-instagram.md) の評価で確かめる。
+- Instagram の `/share/` で始まる URL は、投稿のコードを含まないため受け付けない。`/tv/{code}` は、[段階 4](./phase4-instagram.md) で加えた。
+- 公式の埋め込み API では、動画の投稿もリールも `/p/{code}/` で呼べた。
 
 ## Prisma スキーマ案
 

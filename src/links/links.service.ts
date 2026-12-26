@@ -3,9 +3,16 @@ import { and, or } from '@prisma/orm-postgres/orm-client';
 
 import { ApiError } from '../errors.js';
 import { GoogleMapService } from '../google-map/google-map.service.js';
+import { InstagramService } from '../instagram/instagram.service.js';
 import type { Tx } from '../prisma/db.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { findLink, type LinkDetailResponse, type LinkFilter, type LinkResponse } from './link-response.js';
+import {
+  type EmbedResponse,
+  findLink,
+  type LinkDetailResponse,
+  type LinkFilter,
+  type LinkResponse,
+} from './link-response.js';
 import { normalizeUrl } from './normalize-url.js';
 import type { RestaurantInput } from './requests.js';
 import { saveRestaurants } from './save-restaurants.js';
@@ -21,6 +28,7 @@ export class LinksService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(GoogleMapService) private readonly googleMap: GoogleMapService,
+    @Inject(InstagramService) private readonly instagram: InstagramService,
   ) {}
 
   async register(input: string): Promise<{ link: LinkResponse; created: boolean }> {
@@ -66,6 +74,24 @@ export class LinksService {
       Promise.all(link.restaurants.map((item) => this.withPlace(item, item.name === null))),
     ]);
     return { ...link, candidates, restaurants };
+  }
+
+  /** 投稿の埋め込みを返す。取得できなくても、リンクの状態は変えない */
+  async getEmbed(id: string): Promise<EmbedResponse> {
+    const link = UUID.test(id)
+      ? await this.prisma.db.orm.public.SourceLink.where({ id }).select('id', 'provider', 'normalizedUrl').first()
+      : null;
+    if (!link) throw new ApiError('LINK_NOT_FOUND');
+    if (link.provider !== 'INSTAGRAM') throw new ApiError('EMBED_NOT_SUPPORTED');
+
+    const embed = await this.instagram.getEmbed(link.normalizedUrl);
+    if (embed.reason !== null) {
+      // 投稿の URL、応答の本文、エラーの文面は出さない
+      this.logger.warn(
+        `埋め込みを取得できませんでした: id=${link.id} reason=${embed.reason} status=${embed.httpStatus ?? '-'} code=${embed.metaCode ?? '-'}`,
+      );
+    }
+    return { html: embed.html, reason: embed.reason };
   }
 
   private async withPlace<T extends { googlePlaceId: string | null }>(item: T, needed: boolean) {

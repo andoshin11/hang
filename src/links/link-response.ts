@@ -1,4 +1,5 @@
 import type { Place } from '../google-map/places-client.js';
+import type { Embed } from '../instagram/instagram.service.js';
 import type { Db, Tx } from '../prisma/db.js';
 import type { LinkProvider } from './normalize-url.js';
 
@@ -32,6 +33,9 @@ export interface LinkDetailResponse extends LinkResponse {
   candidates: WithPlace<LinkResponse['candidates'][number]>[];
   restaurants: WithPlace<LinkResponse['restaurants'][number]>[];
 }
+
+/** `GET /links/:id/embed` の応答。表示できないときは `html` を null にして理由を入れる */
+export type EmbedResponse = Pick<Embed, 'html' | 'reason'>;
 
 export type LinkFilter = { id: string } | { normalizedUrl: string };
 
