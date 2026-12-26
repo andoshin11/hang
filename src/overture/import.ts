@@ -91,7 +91,9 @@ export async function importOverture(options: ImportOptions): Promise<ImportResu
   client.on('error', () => {});
   await client.connect();
   try {
-    // ロックと作業用のテーブルは接続に結び付くので、強制終了しても残らない
+    // ロックと作業用のテーブルは接続に結び付くので、強制終了しても残らない。
+    // 実行中のクエリが終わるのを待たずに消えるよう、接続が切れたかを定期的に確かめさせる
+    await client.query("SET client_connection_check_interval = '2s'");
     const lock = await client.query<{ locked: boolean }>('SELECT pg_try_advisory_lock($1) AS locked', [LOCK_KEY]);
     if (!lock.rows[0]?.locked) throw new ImportError('別の取り込みが動いています');
 
